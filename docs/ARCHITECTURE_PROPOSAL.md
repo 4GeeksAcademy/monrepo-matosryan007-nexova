@@ -5,10 +5,14 @@
 The project is an architecture proposal for Nexova Solutions, based on the existing 4Geeks Academy monorepo fork.
 
 Nexova's business areas include:
-- Human Resources (HR)
-- Recruitment and talent acquisition
-- Customer support
-- Corporate training
+- Marketing and Communications
+- Sales and Business Development
+- Human Resources (internal)
+- Talent Selection Operations (core business)
+- Corporate Training
+- Customer Support (outsourced service)
+- Technology and Infrastructure
+- Executive Direction
 
 The proposed backend should support these business areas while keeping the architecture understandable, maintainable, and suitable for the company's current scale.
 
@@ -37,12 +41,20 @@ The modular structure should make future changes possible without requiring us t
 
 The backend should be organized around business responsibilities rather than frontend screens.
 
-Proposed domains:
+Proposed domains, one per department in `BRIEFING.md`:
 
-- `hr`: employee records, leave requests, HR administration.
-- `recruitment`: candidates, job applications, recruitment processes.
-- `customer_support`: support tickets and customer inquiries.
-- `training`: courses, training management, and progress tracking.
+| Domain | Department (manager) | Responsibilities |
+|---|---|---|
+| `marketing` | Marketing and Communications (Carmen Ruiz) | Website content, conversion and traffic metrics, AI-assisted content pipeline. |
+| `sales` | Sales and Business Development (Marcos Ibáñez) | Prospects, deals, outreach sequences, inactivity alerts, proposal suggestions. Syncs with HubSpot. |
+| `hr` | Human Resources (Patricia Solís) | Employees, leave and absences, onboarding checklists, performance reviews, HR KPIs, policy Q&A. |
+| `talent_selection` | Talent Selection Operations (Javier Almeida) | Candidates, vacancies, pipeline status, CV scoring and ranking, candidate search, status communications. Core business. |
+| `training` | Corporate Training (Elena Vargas) | Catalogue, enrolments, recommendations, learner progress, advisory. |
+| `customer_support` | Customer Support (Roberto Díaz) | Tickets, knowledge base, SLA tracking, sentiment, first-line chatbot. |
+| `technology` | Technology and Infrastructure (Sergio Molina) | Telemetry, logs, monitoring alerts, engineering documentation Q&A. |
+| `executive` | Executive Direction (Laura Mendoza) | Read-only cross-department KPIs replacing the weekly PDF reports. |
+
+`executive` is different from the others: it owns no operational data. It reads aggregated figures that the other domains expose through their service interfaces, so it never touches another domain's tables directly (see Database Strategy). Likewise, `technology` owns platform concerns that the shared `core/` package (logging, config) builds on.
 
 Each domain should contain the components it needs, such as routers, services, schemas, and models.
 
@@ -62,10 +74,14 @@ services/
       core/                  # config (env), logging, error handling, auth
       db/                    # session/engine, shared base model
       domains/
-        hr/                  # router.py service.py repository.py schemas.py models.py
-        recruitment/
-        customer_support/
+        marketing/           # each domain: router.py service.py repository.py schemas.py models.py
+        sales/
+        hr/
+        talent_selection/
         training/
+        customer_support/
+        technology/
+        executive/           # read-only; aggregates via other domains' services
       integrations/          # hubspot, zendesk, google_workspace, legacy_ats, ai_agents
     tests/
 ```
@@ -80,6 +96,7 @@ Existing consumers and neighbours:
 
 - **Explainable AI:** CV scoring/ranking returns the reasons behind each score.
 - **SLA:** support automation is designed against the 24h committed SLA (48h average today).
+- **Eight departments, eight domains:** every department in the briefing maps to one domain module; add domains incrementally (talent_selection first, as the core business) rather than all at once.
 - **Observability from day one:** no telemetry exists today; log centrally and expose metrics hooks (`core/`).
 - **AI placement:** router → service → `integrations/ai_agents` adapter that invokes the product agents. No AI logic inside routes.
 
@@ -193,8 +210,13 @@ Possible examples:
 | HR | `GET /employees` |
 | HR | `POST /leave-requests` |
 | HR | `PATCH /leave-requests/{id}/status` |
-| Recruitment | `GET /candidates` |
-| Recruitment | `POST /applications` |
+| Talent Selection | `GET /candidates` |
+| Talent Selection | `POST /applications` |
+| Marketing | `GET /metrics/conversions` |
+| Sales | `GET /deals` |
+| Sales | `GET /deals/alerts/inactive` |
+| Technology | `GET /monitoring/alerts` |
+| Executive | `GET /dashboard/summary` |
 | Customer Support | `GET /tickets` |
 | Customer Support | `POST /tickets` |
 | Training | `GET /courses` |
