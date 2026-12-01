@@ -11,7 +11,7 @@ _Last updated: 2026-11-17. Update this file as step 4 of the pre-commit workflow
 
 - **React public website:** `uis/website` (Vite + React 19 + Tailwind 4, EN/ES, talent form). Reuses legacy `validation.js` / `navigation.js` via init functions. Replaces `Nexova_Public_Website/` (removed). Not yet visually verified in a browser.
 
-- **Architecture proposal draft:** `docs/ARCHITECTURE_PROPOSAL.md` (modular monolith in `services/nexova-api/`, aligned to the repo). Still a handoff draft; remaining steps are listed inside.
+- **Architecture proposal draft:** `docs/ARCHITECTURE_PROPOSAL.md` (modular monolith in `services/nexova-api/`, aligned to the repo). All sections written (steps 1-9); pending developer review and the open decisions (DB engine, auth scheme).
 
 ## Not started
 - `uis/backoffice` (internal app: HR portal, dashboards).
