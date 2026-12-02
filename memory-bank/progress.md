@@ -13,7 +13,10 @@ _Last updated: 2026-11-17. Update this file as step 4 of the pre-commit workflow
 
 - **Architecture proposal draft:** `docs/ARCHITECTURE_PROPOSAL.md` (modular monolith in `services/nexova-api/`, aligned to the repo). All sections written (steps 1-9); pending developer review and the open decisions (DB engine, auth scheme).
 
+- **Data Analysis Utility (step 1, CLI):** `services/data-analysis-utility/` — offline Python + pydantic script that validates the support-ticket CSV (contains customer emails, never sent to external AI, never printed) and reproduces the briefing's expected numbers on `incidents.csv` (29 tests pass). Not yet committed.
+
 ## Not started
+- Data Analysis Utility steps 2-3: API endpoint (reuse `analysis.analyze_file`) and UI.
 - `uis/backoffice` (internal app: HR portal, dashboards).
 - `services/` (single FastAPI backend).
 - Product AI: CV scoring/ranking, RAG over candidates, support chatbot, communication agent, recommendations.
