@@ -4,14 +4,16 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent  # services/api
+REPO = ROOT.parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(REPO / "scripts"))
 
 import analyze  # noqa: E402
 from analysis import MissingColumnsError, analyze_file, analyze_rows  # noqa: E402
 from models import Category, Rule, Status  # noqa: E402
 
-CSV_PATH = ROOT / "incidents.csv"
+CSV_PATH = REPO / "services" / "data-analysis-utility" / "incidents.csv"
 needs_csv = pytest.mark.skipif(not CSV_PATH.exists(), reason="incidents.csv test data not present")
 
 

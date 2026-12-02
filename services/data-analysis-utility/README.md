@@ -1,37 +1,21 @@
-# data-analysis-utility
+# Data Analysis Utility: Incident Report Processor
 
-Offline analysis of the support-ticket (incident) CSV exported from the legacy helpdesk, for Roberto Díaz (Customer Support Lead). The file contains customer emails, so it is **never sent to an external AI tool**, and no output (console, export, errors) ever contains an individual email. Business context: [BRIEFING.md](./BRIEFING.md).
+Project folder for Customer Support's incident analysis (Roberto Díaz). It holds the business material; the code lives where the monorepo expects it:
 
-## Status
-Step 1 of 3: CLI script (this folder). Next: expose `analysis.analyze_file()` through the FastAPI service, then a UI in `uis/backoffice`.
-
-## Files
-| File | Purpose |
+| Part | Location |
 | --- | --- |
-| `models.py` | Pydantic `Incident` model, the validation rules and their labels |
-| `analysis.py` | CSV reading + metrics (`AnalysisResult`). No console I/O, so the API can reuse it |
-| `analyze.py` | Command-line report and CSV export |
-| `tests/` | Briefing numbers, every rule, and a no-email-in-output check |
-| `incidents.csv` | 100-row test data (contains emails, treat as sensitive) |
+| Briefing (source of truth for fields, rules, expected values) | [BRIEFING.md](./BRIEFING.md) |
+| Test data, 100 rows (**contains customer emails: sensitive**) | [incidents.csv](./incidents.csv) |
+| Phase 1: analysis script | [`scripts/analyze.py`](../../scripts/analyze.py) |
+| Phase 2: backend (validation/analysis logic + API) | [`services/api/`](../api/README.md) |
+| Phase 2: frontend (`/support/incident-analysis`) | [`uis/backoffice/`](../../uis/backoffice/README.md) |
 
-## Run
+## Quick start
 ```bash
-py -m venv .venv
-.venv\Scripts\activate            # Windows (source .venv/bin/activate on macOS/Linux)
-pip install -r requirements-dev.txt
+# Script
+cd scripts
+../services/api/.venv/Scripts/python analyze.py ../services/data-analysis-utility/incidents.csv
 
-python analyze.py incidents.csv              # prints the report, then asks to export
-python analyze.py incidents.csv --export -o results.csv   # export without asking
-python analyze.py incidents.csv --no-export  # report only
-pytest                                        # run the tests
+# API + UI: see services/api/README.md and uis/backoffice/README.md
 ```
-
-## Validation rules
-A row is invalid if any rule fails. A row that breaks several rules counts **once** as invalid and once in each rule it breaks, so the breakdown can add up to more than the invalid total.
-
-Missing `client_company`, invalid/missing `category`, description under 5 characters, invalid/missing `agent_id` (`AGT-XX`), invalid/missing email, `CLOSED` without score, score outside 1-5. Beyond the briefing's list, the script also flags a malformed `ticket_id`/`date`/`status` and duplicate `ticket_id`; these lines appear in the report only when non-zero.
-
-Email check: `something@domain.tld` (stricter than "contains @"; gives the same result on the test file).
-
-## Export format
-One metric per row, columns `section,metric,value,percent_of_valid`, ready to paste into the client report template. Default file `incident_analysis_results.csv` (git-ignored).
+Expected result on the test file: 100 records, 96 valid, 4 invalid, average satisfaction 3.84 (all asserted in `services/api/tests`).

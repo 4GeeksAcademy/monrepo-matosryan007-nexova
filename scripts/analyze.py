@@ -1,6 +1,6 @@
 """Nexova support-ticket analysis (command line).
 
-Usage:  python analyze.py incidents.csv [--export | --no-export] [-o results.csv]
+Usage:  python analyze.py incidents-COMPANY.csv [--export | --no-export] [-o results.csv]
 
 Runs fully offline. No individual customer email is ever printed, logged or
 exported: only counts leave this program.
@@ -12,29 +12,15 @@ import csv
 import sys
 from pathlib import Path
 
+# The validation/analysis logic lives in the API service so both share it.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "services" / "api"))
+
 from analysis import AnalysisResult, MissingColumnsError, analyze_file
-from models import RULE_LABELS, Rule
+from models import RULE_LABELS
+from reporting import SCORE_LABELS, export_csv_text, export_rows, invalid_rows, pct  # noqa: F401
 
 WIDTH = 60
 LABEL_WIDTH = 36
-SCORE_LABELS = {
-    1: "Very dissatisfied",
-    2: "Dissatisfied",
-    3: "Neutral",
-    4: "Satisfied",
-    5: "Very satisfied",
-}
-# These four always show (as in the briefing); the others only when non-zero.
-ALWAYS_SHOWN = (
-    Rule.MISSING_CLIENT_COMPANY,
-    Rule.INVALID_CATEGORY,
-    Rule.INVALID_EMAIL,
-    Rule.CLOSED_NO_SCORE,
-)
-
-
-def pct(count: int, total: int) -> float:
-    return 100 * count / total if total else 0.0
 
 
 def _line(prefix: str, label: str, value: str, extra: str = "") -> str:
@@ -48,14 +34,6 @@ def _tree(items: list[tuple[str, str, str]]) -> list[str]:
         prefix = "└─" if i == len(items) - 1 else "├─"
         out.append(_line(prefix, label, value, extra))
     return out
-
-
-def invalid_rows(result: AnalysisResult) -> list[tuple[Rule, int]]:
-    return [
-        (rule, count)
-        for rule, count in result.invalid_by_rule.items()
-        if rule in ALWAYS_SHOWN or count > 0
-    ]
 
 
 def render_report(result: AnalysisResult) -> str:
@@ -91,46 +69,16 @@ def render_report(result: AnalysisResult) -> str:
     return "\n".join(lines)
 
 
-def export_rows(result: AnalysisResult) -> list[tuple[str, str, str, str]]:
-    """One metric per row: (section, metric, value, percent_of_valid)."""
-    valid = result.valid_records
-    rows = [
-        ("Summary", "Total records", str(result.total_records), ""),
-        ("Summary", "Valid records", str(valid), ""),
-        ("Summary", "Invalid records", str(result.invalid_records), ""),
-    ]
-    rows += [("Invalid records", RULE_LABELS[r], str(n), "") for r, n in invalid_rows(result)]
-    rows += [("Category", c.value, str(n), f"{pct(n, valid):.1f}") for c, n in result.by_category.items()]
-    rows += [("Status", s.value, str(n), f"{pct(n, valid):.1f}") for s, n in result.by_status.items()]
-    rows += [
-        ("Satisfaction", "Closed tickets", str(result.closed_valid), ""),
-        ("Satisfaction", "Scored tickets", str(result.scored_closed), ""),
-        (
-            "Satisfaction",
-            "Average score",
-            f"{result.average_score:.2f}" if result.average_score is not None else "",
-            "",
-        ),
-    ]
-    rows += [
-        ("Satisfaction", f"Score {s} ({SCORE_LABELS[s]})", str(n), "")
-        for s, n in result.score_counts.items()
-    ]
-    return rows
-
-
 def write_export(result: AnalysisResult, path: Path) -> None:
     with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(["section", "metric", "value", "percent_of_valid"])
-        writer.writerows(export_rows(result))
+        handle.write(export_csv_text(result))
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Analyse a Nexova support-ticket CSV.")
     parser.add_argument("csv_file", type=Path, help="path to the incidents CSV")
-    parser.add_argument("-o", "--output", type=Path, default=Path("incident_analysis_results.csv"),
-                        help="export path (default: incident_analysis_results.csv)")
+    parser.add_argument("-o", "--output", type=Path, default=Path("results.csv"),
+                        help="export path (default: results.csv)")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--export", action="store_true", help="export without asking")
     group.add_argument("--no-export", action="store_true", help="do not export and do not ask")

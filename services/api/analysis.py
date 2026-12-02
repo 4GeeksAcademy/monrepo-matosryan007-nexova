@@ -5,6 +5,7 @@ This module has no console I/O so the future API can reuse it as-is.
 from __future__ import annotations
 
 import csv
+import io
 from collections import Counter
 from pathlib import Path
 from typing import Iterable, Optional
@@ -87,3 +88,15 @@ def analyze_file(path: str | Path) -> AnalysisResult:
         if missing:
             raise MissingColumnsError(", ".join(missing))
         return analyze_rows(reader, source_file=path.name)
+
+
+def analyze_bytes(data: bytes, source_file: str = "") -> AnalysisResult:
+    """Analyse an uploaded CSV held in memory (nothing is written to disk).
+
+    Raises MissingColumnsError or UnicodeDecodeError / csv.Error for bad files.
+    """
+    reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""))
+    missing = [c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])]
+    if missing:
+        raise MissingColumnsError(", ".join(missing))
+    return analyze_rows(reader, source_file=source_file)
