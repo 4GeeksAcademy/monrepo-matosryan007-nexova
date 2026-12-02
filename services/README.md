@@ -8,3 +8,9 @@ Each subfolder inside `services/` must correspond to **one specific service** (f
 - **Recommendation**: document in this file (or in sub-READMEs) the services you add, their objective, the technology used, and how to run them.
 
 > _Spanish version: [README.es.md](./README.es.md)._
+
+## Services
+| Folder | Purpose |
+| --- | --- |
+| `api/` | Incident (support-ticket) analysis API and shared validation/analysis logic. See `api/README.md`. |
+| `data-analysis-utility/` | Briefing, test data and overview for the incident analysis project (no code). |

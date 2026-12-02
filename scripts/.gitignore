@@ -1,0 +1,3 @@
+__pycache__/
+# Generated exports (derived from customer data)
+results*.csv

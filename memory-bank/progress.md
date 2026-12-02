@@ -13,16 +13,18 @@ _Last updated: 2026-11-17. Update this file as step 4 of the pre-commit workflow
 
 - **Architecture proposal draft:** `docs/ARCHITECTURE_PROPOSAL.md` (modular monolith in `services/nexova-api/`, aligned to the repo). All sections written (steps 1-9); pending developer review and the open decisions (DB engine, auth scheme).
 
+- **Data Analysis Utility (academy plan, Phases 1-2):** CLI `scripts/analyze.py`; validation/analysis logic + FastAPI in `services/api/` (`POST /api/incidents/analyze`, `GET /api/incidents/results/export`; in-memory, counts only, customer emails never printed/logged/exported); briefing + 100-row test data in `services/data-analysis-utility/`; backoffice page `/support/incident-analysis` in `uis/backoffice/`. Reproduces the briefing numbers (36 tests). Commit 1 (CLI) is on `feature/data-analysis-utility`; the restructure, API and UI are pending commit. UI not yet checked visually in a browser.
+
 ## Not started
-- `uis/backoffice` (internal app: HR portal, dashboards).
-- `services/` (single FastAPI backend).
+- `uis/backoffice`: HR portal, dashboards and other departments (only the support ticket analysis tool exists).
+- Central `services/nexova-api` (the incident API in `services/api` is the first piece).
 - Product AI: CV scoring/ranking, RAG over candidates, support chatbot, communication agent, recommendations.
 - Telemetry/logging foundation.
 
 ## Next steps
 1. Merge the agent-infrastructure PR after review.
 2. Decide how to migrate or reference the M1 site in `uis/website`.
-3. Scaffold `uis/backoffice` with its own README (objective, tech, how to run).
+3. Add more backoffice tools; decide which department dashboard ships next.
 4. Stand up `services/` with centralised logging, then the first AI feature: explainable CV scoring for Talent Selection (the core business line).
 
 ## Open questions
