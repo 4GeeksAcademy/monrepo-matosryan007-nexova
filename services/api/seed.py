@@ -1,7 +1,8 @@
 """Seeder: loads Patricia's current directory (services/supplier-directory/BRIEFING.md).
 
-Runs on API startup. Idempotent: it only seeds an EMPTY database, so it never
-overwrites rates or statuses that were edited through the API.
+Runs on API startup and as a command:  uv run seed   (or: python seed.py)
+Idempotent: it only seeds an EMPTY database, so it never creates duplicates and
+never overwrites rates or statuses that were edited through the API.
 Every record goes through the same pydantic validation as API input.
 """
 from __future__ import annotations
@@ -169,7 +170,7 @@ SUPPLIERS_SEED = [
 ]
 
 
-def seed(store: SupplierStore) -> int:
+def seed_database(store: SupplierStore) -> int:
     """Load SUPPLIERS_SEED if the database is empty. Returns how many were inserted."""
     if store.count() > 0:
         return 0
@@ -177,3 +178,21 @@ def seed(store: SupplierStore) -> int:
     for s in suppliers:
         store.create(s)
     return len(suppliers)
+
+
+def main() -> None:
+    """Command-line entry point (`uv run seed`): seed the configured database and report."""
+    store = SupplierStore.open()
+    try:
+        inserted = seed_database(store)
+        total = store.count()
+    finally:
+        store.close()
+    if inserted:
+        print(f"Seeded {inserted} suppliers into {store.path}")
+    else:
+        print(f"Inserted 0 suppliers: the database already has {total} ({store.path})")
+
+
+if __name__ == "__main__":
+    main()

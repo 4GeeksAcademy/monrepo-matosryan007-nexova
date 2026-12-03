@@ -17,7 +17,7 @@ from fastapi.responses import Response
 
 from analysis import AnalysisResult, MissingColumnsError, analyze_bytes
 from reporting import export_csv_text
-from supplier_seed import seed
+from seed import seed_database
 from supplier_store import SupplierStore
 from suppliers_router import router as suppliers_router
 
@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI):
     # Supplier directory: open the TinyDB file and seed it if empty, so the
     # directory is never empty on startup (path: SUPPLIERS_DB_PATH env var).
     store = SupplierStore.open()
-    seed(store)
+    seed_database(store)
     app.state.supplier_store = store
     yield
     store.close()
@@ -40,7 +40,8 @@ app = FastAPI(
     description="Support-ticket CSV analysis and the supplier directory.",
     lifespan=lifespan,
 )
-app.include_router(suppliers_router)
+app.include_router(suppliers_router, prefix="/api/suppliers")
+app.include_router(suppliers_router, prefix="/suppliers")  # same routes, path as in the course spec
 
 
 @app.get("/api/health")

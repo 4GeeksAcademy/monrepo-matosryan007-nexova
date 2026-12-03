@@ -13,7 +13,8 @@ The CSV contains customer emails, so it is **never sent to an external AI tool**
 | `main.py` | FastAPI app (lifespan opens the supplier DB and runs the seeder) |
 | `supplier_models.py` | Pydantic supplier models and validation (country, status, categories, currency, rate) |
 | `supplier_store.py` | TinyDB storage (the only file that touches the DB; replace it when migrating to Postgres) |
-| `supplier_seed.py` | Seeder with the 15 suppliers from the briefing; only seeds an empty DB |
+| `seed.py` | Seeder with the 15 suppliers from the briefing; only seeds an empty DB. Runs on startup and as `uv run seed` |
+| `pyproject.toml` | Project metadata, dependencies and the `seed` command (for uv) |
 | `suppliers_router.py` | `/api/suppliers` endpoints |
 | `tests/` | Briefing numbers, every rule, API behaviour, no-email-in-output checks |
 
@@ -51,16 +52,19 @@ One metric per row, columns `section,metric,value,percent_of_valid`, ready for t
 When the central `services/nexova-api` from `docs/ARCHITECTURE_PROPOSAL.md` exists, `main.py` becomes its `customer_support` router and `analysis.py`/`models.py` its service layer.
 
 ## Supplier directory (Supplier Management)
-Single source of truth for Nexova's external suppliers, replacing Patricia's spreadsheet. Briefing: [`../supplier-directory/BRIEFING.md`](../supplier-directory/BRIEFING.md). Storage is TinyDB (JSON file `services/api/data/suppliers.json`, override with `SUPPLIERS_DB_PATH`); no SQL yet. On startup the seeder loads the briefing's 15 suppliers if the DB is empty, so a restart never overwrites edits.
+Single source of truth for Nexova's external suppliers, replacing Patricia's spreadsheet. Briefing: [`../supplier-directory/BRIEFING.md`](../supplier-directory/BRIEFING.md). Storage is TinyDB (JSON file `services/api/data/suppliers.json`, override with `SUPPLIERS_DB_PATH`); no SQL yet. On startup the seeder loads the briefing's 15 suppliers if the DB is empty, so a restart never overwrites edits. It can also be run by hand: `uv run seed` (from `services/api`) prints how many records it inserted, and 0 if the DB already has data.
+
+The same routes are served under `/api/suppliers` and `/suppliers`.
 
 | Method + path | Does |
 | --- | --- |
-| `GET /api/suppliers` | All suppliers; optional `?status=active\|suspended` |
+| `GET /api/suppliers` | All suppliers; optional, combinable filters `?country=Spain\|USA`, `?category=ats_software`, `?status=active\|suspended` (invalid values give 422) |
 | `GET /api/suppliers/country/{Spain\|USA}` | Search by country (optional `?status=`) |
 | `GET /api/suppliers/category/{category}` | Search by category (optional `?status=`), e.g. `ats_software` |
 | `GET /api/suppliers/{id}` | One supplier, 404 if unknown |
 | `POST /api/suppliers` | Create. 201, or 422 if invalid |
 | `PATCH /api/suppliers/{id}/rate` | Update `monthly_rate`; sets `updated_at` to the time of the change |
-| `PATCH /api/suppliers/{id}/status` | `active` / `suspended`. Suppliers are never deleted |
+| `PATCH /api/suppliers/{id}/status` | `active` / `suspended` |
+| `DELETE /api/suppliers/{id}` | Remove a supplier; returns it (200), or 404. Prefer suspending, which keeps the commercial history |
 
 Pydantic rejects with 422 before anything is stored: missing/unknown country, status outside `active|suspended`, empty or unknown categories, rate <= 0, currency not matching country (Spain=EUR, USA=USD), bad date/email, and any attempt to send `updated_at`.

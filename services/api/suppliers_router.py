@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from supplier_models import Category, Country, RateUpdate, Status, StatusUpdate, Supplier, SupplierIn
 from supplier_store import SupplierStore
 
-router = APIRouter(prefix="/api/suppliers", tags=["suppliers"])
+# Mounted twice in main.py: /api/suppliers (the API convention) and /suppliers (the course spec).
+router = APIRouter(tags=["suppliers"])
 
 
 def get_store(request: Request) -> SupplierStore:
@@ -22,9 +23,15 @@ def _found(s: Optional[Supplier]) -> Supplier:
 
 
 @router.get("", response_model=list[Supplier])
-def list_suppliers(status: Optional[Status] = None, store: SupplierStore = Depends(get_store)):
-    """All suppliers; optional `status` filter (suspended ones are kept, never deleted)."""
-    return store.list(status=status)
+def list_suppliers(
+    country: Optional[Country] = None,
+    category: Optional[Category] = None,
+    status: Optional[Status] = None,
+    store: SupplierStore = Depends(get_store),
+):
+    """All suppliers. Optional filters (combinable): `country`, `category`, `status`.
+    Without parameters, returns everything."""
+    return store.list(country=country, category=category, status=status)
 
 
 # Search endpoints. Declared before /{supplier_id} so the literal paths win.
@@ -59,3 +66,12 @@ def update_rate(supplier_id: int, body: RateUpdate, store: SupplierStore = Depen
 def update_status(supplier_id: int, body: StatusUpdate, store: SupplierStore = Depends(get_store)):
     """Activate or suspend a supplier."""
     return _found(store.update_status(supplier_id, body.status))
+
+
+@router.delete("/{supplier_id}", response_model=Supplier)
+def delete_supplier(supplier_id: int, store: SupplierStore = Depends(get_store)):
+    """Remove a supplier from the directory and return it (200), or 404.
+    Prefer suspending to keep the commercial history."""
+    supplier = _found(store.get(supplier_id))
+    store.delete(supplier_id)
+    return supplier

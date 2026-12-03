@@ -24,7 +24,8 @@ def _now() -> datetime:
 
 
 class SupplierStore:
-    def __init__(self, db: TinyDB):
+    def __init__(self, db: TinyDB, path: Optional[str] = None):
+        self.path = path or "(in memory)"
         self._db = db
         self._table = db.table("suppliers")
         self._lock = threading.Lock()  # TinyDB is not thread-safe; FastAPI runs sync routes in a pool
@@ -33,7 +34,7 @@ class SupplierStore:
     def open(cls, path: Optional[str] = None) -> "SupplierStore":
         path = path or os.environ.get("SUPPLIERS_DB_PATH") or str(DEFAULT_DB_PATH)
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        return cls(TinyDB(path, storage=JSONStorage))
+        return cls(TinyDB(path, storage=JSONStorage), path)
 
     @classmethod
     def in_memory(cls) -> "SupplierStore":
@@ -101,3 +102,11 @@ class SupplierStore:
                 return None
             self._table.update({"status": status}, doc_ids=[supplier_id])
             return self._to_supplier(self._table.get(doc_id=supplier_id))
+
+    def delete(self, supplier_id: int) -> bool:
+        """Remove a supplier. Returns False if the id does not exist."""
+        with self._lock:
+            if not self._table.contains(doc_id=supplier_id):
+                return False
+            self._table.remove(doc_ids=[supplier_id])
+            return True

@@ -54,6 +54,10 @@ function NewSupplierForm({ onCreated, onCancel }: { onCreated: () => void; onCan
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (categories.length === 0) {
+      setError('Select at least one service category.'); // client-side check; the API enforces it too
+      return;
+    }
     setSaving(true);
     setError(null);
     const body: NewSupplier = {
