@@ -2,6 +2,7 @@
 // cancellable (AbortSignal). The base URL comes from VITE_API_URL; when unset,
 // requests go to the same origin and the Vite dev server proxies /api.
 import type { AnalysisResult } from './types';
+import type { CountryCode, NewSupplier, Supplier, SupplierCategory, SupplierStatus } from './supplierTypes';
 
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 
@@ -27,6 +28,15 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     try {
       const body = await res.json();
       if (typeof body?.detail === 'string') message = body.detail;
+      else if (Array.isArray(body?.detail)) {
+        // FastAPI/pydantic validation errors (422): one line per problem.
+        message = body.detail
+          .map((d: { loc?: unknown[]; msg?: string }) => {
+            const field = d.loc?.filter((x) => x !== 'body').join(' > ');
+            return field ? `${field}: ${d.msg}` : d.msg;
+          })
+          .join('; ');
+      }
     } catch {
       /* keep generic message */
     }
@@ -50,4 +60,47 @@ export async function exportIncidentsCsv(result: AnalysisResult, signal?: AbortS
     signal,
   });
   return res.blob();
+}
+
+// ---- Supplier directory ----
+export interface SupplierFilters {
+  country?: CountryCode;
+  category?: SupplierCategory;
+  status?: SupplierStatus;
+}
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+/** Uses the country / category search endpoints; any remaining filter is applied here. */
+export async function listSuppliers(filters: SupplierFilters, signal?: AbortSignal): Promise<Supplier[]> {
+  const { country, category, status } = filters;
+  const qs = status ? `?status=${status}` : '';
+  const path = country
+    ? `/api/suppliers/country/${country}${qs}`
+    : category
+      ? `/api/suppliers/category/${category}${qs}`
+      : `/api/suppliers${qs}`;
+  const rows: Supplier[] = await (await request(path, { signal })).json();
+  return country && category ? rows.filter((s) => s.categories.includes(category)) : rows;
+}
+
+export async function createSupplier(body: NewSupplier, signal?: AbortSignal): Promise<Supplier> {
+  const res = await request('/api/suppliers', {
+    method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body), signal,
+  });
+  return res.json();
+}
+
+export async function updateSupplierRate(id: number, monthly_rate: number, signal?: AbortSignal): Promise<Supplier> {
+  const res = await request(`/api/suppliers/${id}/rate`, {
+    method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ monthly_rate }), signal,
+  });
+  return res.json();
+}
+
+export async function updateSupplierStatus(id: number, status: SupplierStatus, signal?: AbortSignal): Promise<Supplier> {
+  const res = await request(`/api/suppliers/${id}/status`, {
+    method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ status }), signal,
+  });
+  return res.json();
 }

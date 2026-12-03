@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-17. Update this file as step 4 of the pre-commit workflow in `AGENTS.md`._
+_Last updated: 2026-12-03. Update this file as step 4 of the pre-commit workflow in `AGENTS.md`._
 
 ## Done
 - **M1 — Public website:** originally static HTML/CSS/JS in `Nexova_Public_Website/` (EN + ES, talent registration page); now replaced by the React version in `uis/website`.
@@ -14,6 +14,8 @@ _Last updated: 2026-11-17. Update this file as step 4 of the pre-commit workflow
 - **Architecture proposal draft:** `docs/ARCHITECTURE_PROPOSAL.md` (modular monolith in `services/nexova-api/`, aligned to the repo). All sections written (steps 1-9); pending developer review and the open decisions (DB engine, auth scheme).
 
 - **Data Analysis Utility (academy plan, Phases 1-2):** CLI `scripts/analyze.py`; validation/analysis logic + FastAPI in `services/api/` (`POST /api/incidents/analyze`, `GET /api/incidents/results/export`; in-memory, counts only, customer emails never printed/logged/exported); briefing + 100-row test data in `services/data-analysis-utility/`; backoffice page `/support/incident-analysis` in `uis/backoffice/`. Reproduces the briefing numbers (36 tests). Commit 1 (CLI) is on `feature/data-analysis-utility`; the restructure, API and UI are pending commit. UI not yet checked visually in a browser.
+
+- **Supplier Directory (Milestone 09, API only):** TinyDB + pydantic in `services/api/` (`supplier_*.py`, `suppliers_router.py`), briefing in `services/supplier-directory/`. Seeder loads the 15 briefing suppliers on startup if the DB is empty; country and category search; rate updates record `updated_at`. 61 tests pass. Backoffice page `/operations/suppliers` (filters, new-supplier form, rate edit, suspend/activate, 60-day renewal highlight) builds clean; not yet checked visually in a browser. Sample data: the seed's renewal dates are past on purpose (school sample project); `.gitignore` left unchanged so everything stays visible in the repo.
 
 ## Not started
 - `uis/backoffice`: HR portal, dashboards and other departments (only the support ticket analysis tool exists).

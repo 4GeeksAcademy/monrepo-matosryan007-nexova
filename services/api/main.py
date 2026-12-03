@@ -9,6 +9,7 @@ rows or emails. Error messages never echo file content.
 from __future__ import annotations
 
 import csv
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -16,14 +17,30 @@ from fastapi.responses import Response
 
 from analysis import AnalysisResult, MissingColumnsError, analyze_bytes
 from reporting import export_csv_text
+from supplier_seed import seed
+from supplier_store import SupplierStore
+from suppliers_router import router as suppliers_router
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB; a month of tickets is ~15 KB per 100 rows
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Supplier directory: open the TinyDB file and seed it if empty, so the
+    # directory is never empty on startup (path: SUPPLIERS_DB_PATH env var).
+    store = SupplierStore.open()
+    seed(store)
+    app.state.supplier_store = store
+    yield
+    store.close()
+
+
 app = FastAPI(
-    title="Nexova Support Ticket Analysis API",
-    version="0.1.0",
-    description="Validates a helpdesk incidents CSV and returns aggregate metrics.",
+    title="Nexova API",
+    version="0.2.0",
+    description="Support-ticket CSV analysis and the supplier directory.",
+    lifespan=lifespan,
 )
+app.include_router(suppliers_router)
 
 
 @app.get("/api/health")

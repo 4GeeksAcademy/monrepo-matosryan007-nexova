@@ -16,6 +16,17 @@ export default function HomePage() {
           satisfaction before the client review.
         </p>
       </Link>
+      <Link
+        to="/operations/suppliers"
+        className="mt-4 block rounded-lg border border-slate-200 bg-white p-5 hover:border-teal-600"
+      >
+        <p className="text-xs font-semibold tracking-wide text-teal-700 uppercase">Operations</p>
+        <p className="mt-1 text-lg font-medium text-slate-900">Supplier directory</p>
+        <p className="mt-1 text-sm">
+          The single source of truth for external suppliers: country, services, current rate and
+          whether each one is active or suspended.
+        </p>
+      </Link>
     </div>
   );
 }

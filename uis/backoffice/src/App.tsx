@@ -1,6 +1,7 @@
 import { NavLink, Route, Routes } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import IncidentAnalysisPage from './pages/IncidentAnalysisPage';
+import SupplierDirectoryPage from './pages/SupplierDirectoryPage';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `block rounded-md px-3 py-2 text-sm font-medium ${
@@ -22,12 +23,19 @@ export default function App() {
           <NavLink to="/support/incident-analysis" className={navClass}>
             Incident analysis
           </NavLink>
+          <p className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-teal-300 uppercase">
+            Operations
+          </p>
+          <NavLink to="/operations/suppliers" className={navClass}>
+            Supplier directory
+          </NavLink>
         </nav>
       </aside>
       <main className="min-w-0 flex-1 p-8">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/support/incident-analysis" element={<IncidentAnalysisPage />} />
+          <Route path="/operations/suppliers" element={<SupplierDirectoryPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>
