@@ -6,6 +6,10 @@ import type { CountryCode, NewSupplier, Supplier, SupplierCategory, SupplierStat
 
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 
+export const getAccessToken = () => window.localStorage.getItem('nexova_access_token');
+export const setAccessToken = (token: string) => window.localStorage.setItem('nexova_access_token', token);
+export const clearAccessToken = () => window.localStorage.removeItem('nexova_access_token');
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -16,9 +20,12 @@ export class ApiError extends Error {
 }
 
 async function request(path: string, init: RequestInit): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const token = getAccessToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}${path}`, init);
+    res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiError('Could not reach the analysis service. Is it running?', 0);
@@ -43,6 +50,31 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     throw new ApiError(message, res.status);
   }
   return res;
+}
+
+export interface RegistrationBody {
+  email: string;
+  password: string;
+  name?: string;
+  phone?: string;
+  address?: string;
+}
+
+export async function register(body: RegistrationBody): Promise<{ id: number }> {
+  const res = await request('/users', {
+    method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+export async function login(email: string, password: string): Promise<string> {
+  const form = new URLSearchParams({ username: email, password });
+  const res = await request('/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form,
+  });
+  const data = await res.json() as { access_token: string };
+  setAccessToken(data.access_token);
+  return data.access_token;
 }
 
 export async function analyzeIncidents(file: File, signal?: AbortSignal): Promise<AnalysisResult> {
