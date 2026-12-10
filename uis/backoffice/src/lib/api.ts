@@ -55,6 +55,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
 export interface RegistrationBody {
   email: string;
   password: string;
+  role?: 'user' | 'manager' | 'admin';
   name?: string;
   phone?: string;
   address?: string;

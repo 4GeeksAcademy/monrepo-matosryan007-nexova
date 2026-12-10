@@ -12,6 +12,11 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     open: true,
-    proxy: { '/api': 'http://127.0.0.1:8000' },
+    proxy: {
+      '/api': 'http://127.0.0.1:8000',
+      '/auth': 'http://127.0.0.1:8000',
+      '/users': 'http://127.0.0.1:8000',
+      '/profiles': 'http://127.0.0.1:8000',
+    },
   },
 });
