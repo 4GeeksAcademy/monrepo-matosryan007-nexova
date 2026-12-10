@@ -7,6 +7,7 @@ export default function LoginPage({ onAuthenticated }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>('register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState<'user' | 'manager' | 'admin'>('user');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -18,7 +19,7 @@ export default function LoginPage({ onAuthenticated }: Props) {
     setError(''); setBusy(true);
     try {
       if (mode === 'register') {
-        await register({ email, password, ...(name && { name }), ...(phone && { phone }), ...(address && { address }) });
+        await register({ email, password, role, ...(name && { name }), ...(phone && { phone }), ...(address && { address }) });
       }
       await login(email, password);
       onAuthenticated();
@@ -37,6 +38,7 @@ export default function LoginPage({ onAuthenticated }: Props) {
           <label className="block text-sm font-medium">Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded border p-2" /></label>
           <label className="block text-sm font-medium">Password<input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded border p-2" /></label>
           {mode === 'register' && <>
+            <label className="block text-sm font-medium">Role<select value={role} onChange={(e) => setRole(e.target.value as 'user' | 'manager' | 'admin')} className="mt-1 w-full rounded border bg-white p-2"><option value="user">User</option><option value="manager">Manager</option><option value="admin">Admin</option></select></label>
             <label className="block text-sm font-medium">Name (optional)<input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded border p-2" /></label>
             <label className="block text-sm font-medium">Phone (optional)<input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 w-full rounded border p-2" /></label>
             <label className="block text-sm font-medium">Address (optional)<input value={address} onChange={(e) => setAddress(e.target.value)} className="mt-1 w-full rounded border p-2" /></label>
