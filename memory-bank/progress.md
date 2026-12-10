@@ -1,34 +1,54 @@
-# Progress
+# Progress and milestones
 
-_Last updated: 2026-12-03. Update this file as step 4 of the pre-commit workflow in `AGENTS.md`._
+_Last updated: 2026-12-08. Update this file as step 4 of the pre-commit workflow in `AGENTS.md`._
 
-## Done
-- **M1 — Public website:** originally static HTML/CSS/JS in `Nexova_Public_Website/` (EN + ES, talent registration page); now replaced by the React version in `uis/website`.
-- **M2 — Domain models:** `src/` TypeScript types and utils (PR #1).
-- **M3 — Talent Pipeline Tracker:** `uis/talent-pipeline-tracker/` Next.js app with list, filters, search, detail view, notes and registration form against the 4Geeks tracker API (PR #3).
-- **Company briefing:** full `BRIEFING.md` at repo root.
-- **Agent infrastructure (this task):** `memory-bank/`, root `AGENTS.md`, `.agents/rules/`, `.agents/skills/pre-commit-check/`.
+Dates are merge dates of PRs into `main`, taken from git history. A local `main` can lag `origin/main`, so run `git fetch` before trusting `git log main`.
 
-- **React public website:** `uis/website` (Vite + React 19 + Tailwind 4, EN/ES, talent form). Reuses legacy `validation.js` / `navigation.js` via init functions. Replaces `Nexova_Public_Website/` (removed). Not yet visually verified in a browser.
+## Milestones, in order
+| # | Milestone / feature | Branch | PR | Merged | Lives in | State |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 | Public website, static HTML/CSS/JS, EN + ES, talent registration form | committed straight to `main` | none | 2026-10-20 | Was `Nexova_Public_Website/` (removed, recoverable from git history) | Superseded by the React site |
+| M2 | Domain models and data utilities (collections, search, transformations, validations) | `feature/domain-models` | #1 | 2026-10-28 | `src/` | Done |
+| M3 | Talent Pipeline Tracker (Next.js): list, filters, search, detail, status/stage changes, notes, register/edit candidate | `feature/talent-pipeline-tracker` | #2, #3 | 2026-11-13, 2026-11-17 | `uis/talent-pipeline-tracker/` | Done; uses the external 4Geeks tracker API |
+| Briefing | Full company briefing in root `BRIEFING.md` | on `main` | none | 2026-11-17 | `BRIEFING.md` | Done |
+| Agent infra | Root `AGENTS.md`, `memory-bank/`, `.agents/rules/`, `.agents/skills/pre-commit-check/` | `feature/ai-agent-setup` | #4 | 2026-11-17 | repo root | Done |
+| Public site v2 | React 19 + Vite + Tailwind 4, EN/ES, talent form; reuses legacy `validation.js` / `navigation.js` via init functions | `feature/react-public-website` | #5 | 2026-11-24 | `uis/website/` | Done; not visually verified in a browser |
+| Architecture | Backend architecture proposal (modular monolith in `services/nexova-api/`) | `feature/architecture-proposal` | #6 | 2026-12-01 | `docs/ARCHITECTURE_PROPOSAL.md` | Done as a proposal; DB engine and auth scheme still open |
+| Data analysis utility | Incident CSV analysis: CLI, FastAPI endpoints, backoffice page | `feature/data-analysis-utility` | #7 | 2026-12-02 | `scripts/analyze.py`, `services/api/`, `uis/backoffice/`, `services/data-analysis-utility/` | Done; reproduces briefing numbers (100 rows, 96 valid, 4 invalid, avg satisfaction 3.84); page not visually verified |
+| Supplier directory (Milestone 09) | TinyDB + Pydantic API, seeder, backoffice page | `feature/supplier-directory` | #8 | 2026-12-03 | `services/api/supplier_*.py`, `suppliers_router.py`, `uis/backoffice/` | Done; page not visually verified |
+| Supplier fixes | Align with the course checklist: `uv run seed`, combinable filters, routes under `/api/suppliers` and `/suppliers`, `DELETE`, client-side category check | `feature/supplier-directory-fixes` | not opened | not merged | same as above | **In progress** (commit `d9148f6`) |
+| AUTH-01 authentication and route protection | TinyDB users/profiles, JWT login, password hashing, reusable current-user dependency, protected API routes | `feature/auth-01` | not opened | not merged | `services/api/` | **In progress** |
 
-- **Architecture proposal draft:** `docs/ARCHITECTURE_PROPOSAL.md` (modular monolith in `services/nexova-api/`, aligned to the repo). All sections written (steps 1-9); pending developer review and the open decisions (DB engine, auth scheme).
+## Feature notes
+- **Data analysis utility:** counts only, in memory; customer emails are never printed, logged or exported. 36 tests at delivery.
+- **Supplier directory:** the seeder loads the 15 briefing suppliers only into an empty DB; rate updates record `updated_at`; list filters `country`/`category`/`status`. `DELETE` was added at the course checklist's request (the briefing prefers suspending). The backoffice page `/operations/suppliers` has filters, a new-supplier form, rate edit, suspend/activate and a 60-day renewal highlight. Seed renewal dates are past on purpose (school sample project). `.gitignore` is unchanged so everything stays visible in the repo. 65 tests passed at last record.
+- **Public site:** replaced `Nexova_Public_Website/` at the developer's request.
+- **AUTH-01:** User records now contain TinyDB `id`, email, `hassed_password`, active state, validated role and creation timestamp; registration can create the linked profile, and `/profiles/me` is owner-scoped.
 
-- **Data Analysis Utility (academy plan, Phases 1-2):** CLI `scripts/analyze.py`; validation/analysis logic + FastAPI in `services/api/` (`POST /api/incidents/analyze`, `GET /api/incidents/results/export`; in-memory, counts only, customer emails never printed/logged/exported); briefing + 100-row test data in `services/data-analysis-utility/`; backoffice page `/support/incident-analysis` in `uis/backoffice/`. Reproduces the briefing numbers (36 tests). Commit 1 (CLI) is on `feature/data-analysis-utility`; the restructure, API and UI are pending commit. UI not yet checked visually in a browser.
-
-- **Supplier Directory (Milestone 09, API only):** TinyDB + pydantic in `services/api/` (`supplier_*.py`, `suppliers_router.py`), briefing in `services/supplier-directory/`. Seeder (`seed.py`, also `uv run seed`) loads the 15 briefing suppliers on startup if the DB is empty; country and category search; rate updates record `updated_at`. Routes served at `/api/suppliers` and `/suppliers`; list filters `country`/`category`/`status`; `DELETE` added at the course checklist's request (briefing prefers suspending). 65 tests pass. Backoffice page `/operations/suppliers` (filters, new-supplier form, rate edit, suspend/activate, 60-day renewal highlight) builds clean; not yet checked visually in a browser. Sample data: the seed's renewal dates are past on purpose (school sample project); `.gitignore` left unchanged so everything stays visible in the repo.
+## What each delivered piece serves in the briefing
+| Delivered | Department need |
+| --- | --- |
+| Public site | Marketing (Carmen Ruiz): website redesign, talent registration |
+| M2 models/utilities, M3 tracker | Talent Selection (Javier Almeida): real-time candidate status, pipeline |
+| Incident analysis | Customer Support (Roberto Díaz): visibility into ticket quality and satisfaction |
+| Supplier directory | HR/Operations (Patricia Solís): single source of truth replacing her spreadsheet |
+| Architecture proposal | Technology (Sergio Molina): centralised backend with telemetry from day one |
 
 ## Not started
-- `uis/backoffice`: HR portal, dashboards and other departments (only the support ticket analysis tool exists).
-- Central `services/nexova-api` (the incident API in `services/api` is the first piece).
+- `uis/backoffice`: HR portal, dashboards and other departments (only the incident analysis and supplier tools exist).
+- Central `services/nexova-api` (`services/api` is the first piece).
 - Product AI: CV scoring/ranking, RAG over candidates, support chatbot, communication agent, recommendations.
 - Telemetry/logging foundation.
 
 ## Next steps
-1. Merge the agent-infrastructure PR after review.
-2. Decide how to migrate or reference the M1 site in `uis/website`.
+1. Finish AUTH-01 verification, then open a PR for `feature/auth-01` and get it reviewed.
+2. Confirm the open architecture decisions (DB engine, auth scheme) and whether to scaffold `services/nexova-api`.
 3. Add more backoffice tools; decide which department dashboard ships next.
-4. Stand up `services/` with centralised logging, then the first AI feature: explainable CV scoring for Talent Selection (the core business line).
+4. Stand up centralised logging, then the first AI feature: explainable CV scoring for Talent Selection (the core business line).
+5. Check the website, incident page and supplier page visually in a browser.
 
 ## Open questions
 - Which department's dashboard ships first in the backoffice.
+- Database engine and authentication scheme for the central API.
+- Whether to scaffold `services/nexova-api` now or keep growing `services/api`.
 - Whether the tracker moves under `uis/backoffice` later.
