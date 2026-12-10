@@ -12,7 +12,7 @@ import csv
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from analysis import AnalysisResult, MissingColumnsError, analyze_bytes
@@ -20,6 +20,9 @@ from reporting import export_csv_text
 from seed import seed_database
 from supplier_store import SupplierStore
 from suppliers_router import router as suppliers_router
+from auth import get_current_user
+from auth_router import auth_router, user_router, profile_router
+from user_store import UserStore
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB; a month of tickets is ~15 KB per 100 rows
 
@@ -30,8 +33,11 @@ async def lifespan(app: FastAPI):
     store = SupplierStore.open()
     seed_database(store)
     app.state.supplier_store = store
+    user_store = UserStore.open()
+    app.state.user_store = user_store
     yield
     store.close()
+    user_store.close()
 
 
 app = FastAPI(
@@ -42,6 +48,9 @@ app = FastAPI(
 )
 app.include_router(suppliers_router, prefix="/api/suppliers")
 app.include_router(suppliers_router, prefix="/suppliers")  # same routes, path as in the course spec
+app.include_router(auth_router)
+app.include_router(user_router)
+app.include_router(profile_router)
 
 
 @app.get("/api/health")
@@ -62,7 +71,7 @@ def _csv_response(result: AnalysisResult) -> Response:
     )
 
 
-@app.post("/api/incidents/analyze", response_model=AnalysisResult)
+@app.post("/api/incidents/analyze", response_model=AnalysisResult, dependencies=[Depends(get_current_user)])
 async def analyze_incidents(file: Annotated[UploadFile, File(description="incidents CSV (UTF-8)")]):
     global _last_result
     # Read at most limit+1 bytes so an oversized upload is rejected without
@@ -82,7 +91,7 @@ async def analyze_incidents(file: Annotated[UploadFile, File(description="incide
     return result
 
 
-@app.get("/api/incidents/results/export")
+@app.get("/api/incidents/results/export", dependencies=[Depends(get_current_user)])
 def export_last_results() -> Response:
     """Download the most recent analysis as CSV (one metric per row)."""
     if _last_result is None:
@@ -90,7 +99,7 @@ def export_last_results() -> Response:
     return _csv_response(_last_result)
 
 
-@app.post("/api/incidents/results/export")
+@app.post("/api/incidents/results/export", dependencies=[Depends(get_current_user)])
 def export_given_results(result: AnalysisResult) -> Response:
     """Same CSV for a result the client already holds (no server-side state;
     used by the backoffice so concurrent users never see each other's result)."""

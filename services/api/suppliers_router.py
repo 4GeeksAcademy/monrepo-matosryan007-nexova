@@ -4,12 +4,13 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from auth import get_current_user
 
 from supplier_models import Category, Country, RateUpdate, Status, StatusUpdate, Supplier, SupplierIn
 from supplier_store import SupplierStore
 
 # Mounted twice in main.py: /api/suppliers (the API convention) and /suppliers (the course spec).
-router = APIRouter(tags=["suppliers"])
+router = APIRouter(tags=["suppliers"], dependencies=[Depends(get_current_user)])
 
 
 def get_store(request: Request) -> SupplierStore:

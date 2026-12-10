@@ -29,6 +29,19 @@ uvicorn main:app --reload --host 127.0.0.1 --port 8000     # docs at http://127.
 pytest
 ```
 
+Authentication requires environment configuration before starting the API:
+
+```text
+JWT_SECRET_KEY=<long-random-secret>
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+```
+
+Keep these values in the local, git-ignored `.env` used by the deployment
+environment. The application has no hardcoded signing secret. Register through
+`POST /users`, authenticate through `POST /auth/login`, then use the returned
+Bearer token for `GET /auth/me` and other protected routes. Missing, malformed,
+expired, or unverifiable tokens return `401 Unauthorized`.
+
 ## Endpoints
 | Method + path | Does |
 | --- | --- |
