@@ -42,6 +42,7 @@ export default function BackofficeShell({ children }: { children: ReactNode }) {
           <NavItem href={`${BASE}/operations/suppliers`}>Supplier directory</NavItem>
           <p className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-teal-300 uppercase">Account</p>
           <NavItem href="/account/profile">My profile</NavItem>
+          <NavItem href="/change-password">Change password</NavItem>
         </nav>
       </aside>
       <main className="min-w-0 flex-1 p-8">{children}</main>

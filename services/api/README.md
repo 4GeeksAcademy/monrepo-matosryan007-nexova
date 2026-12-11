@@ -42,6 +42,24 @@ environment. The application has no hardcoded signing secret. Register through
 Bearer token for `GET /auth/me` and other protected routes. Missing, malformed,
 expired, or unverifiable tokens return `401 Unauthorized`.
 
+### Password reset and change
+| Method + path | Does |
+| --- | --- |
+| `POST /auth/forgot-password` `{email}` | Always 200 with the same message, whether or not the address exists. If it belongs to an active user, a single-use token (15 min, stored only as a SHA-256 hash) is emailed as `APP_BASE_URL/reset-password?token=...` |
+| `POST /auth/reset-password` `{token, new_password}` | Sets the new password; 400 for an unknown, used or expired token; 422 if the password is under 8 characters |
+| `POST /auth/change-password` `{current_password, new_password}` | Bearer token required; 400 (not 401) for a wrong current password. Returns a fresh `access_token` |
+
+A password change or reset bumps the user's `token_version`; every JWT carries it, so all earlier tokens stop working (401). Signing in after a reset issues a new token.
+
+Email goes out through [Resend](https://resend.com) (`email_service.py`, no extra dependency). Optional environment:
+
+```text
+RESEND_API_KEY=<key from the Resend dashboard>   # unset: the email is only logged, link included (local dev)
+EMAIL_FROM=Nexova <onboarding@resend.dev>        # default; this shared sender only delivers to the Resend account owner's address
+APP_BASE_URL=http://localhost:3000               # base of the link in the email
+RESET_TOKEN_EXPIRE_MINUTES=15
+```
+
 ## Endpoints
 | Method + path | Does |
 | --- | --- |

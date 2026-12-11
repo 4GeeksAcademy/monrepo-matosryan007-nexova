@@ -33,11 +33,11 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: int, token_version: int = 0) -> str:
     if not SECRET_KEY:
         raise RuntimeError("JWT_SECRET_KEY must be configured")
     expires = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    return jwt.encode({"sub": str(user_id), "exp": expires}, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode({"sub": str(user_id), "pv": token_version, "exp": expires}, SECRET_KEY, algorithm=ALGORITHM)
 
 
 def get_current_user(request: Request, token: Annotated[str, Depends(oauth2_scheme)]):
@@ -49,9 +49,11 @@ def get_current_user(request: Request, token: Annotated[str, Depends(oauth2_sche
             raise JWTError("JWT_SECRET_KEY is not configured")
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id = int(payload.get("sub", ""))
+        token_version = int(payload.get("pv", 0))
     except (JWTError, ValueError, TypeError):
         raise credentials_error from None
     user = UserStore.from_request(request).get_auth_user(user_id)
-    if user is None:
+    # A password change/reset bumps token_version, which retires every token issued before it.
+    if user is None or user.get("token_version", 0) != token_version:
         raise credentials_error
     return user
