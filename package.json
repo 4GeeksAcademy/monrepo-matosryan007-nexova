@@ -5,6 +5,6 @@
     "build": "tsc --noEmit false --rootDir src --outDir dist"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "^5.9.3"
   }
 }

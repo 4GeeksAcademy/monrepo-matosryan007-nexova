@@ -5,9 +5,9 @@ Facts below were read from the repo on 2026-12-08. Verify against the folder's `
 ## Product code
 | Path | What it is | Stack | Run / check |
 | --- | --- | --- | --- |
-| `uis/website` | Public site, EN (`/`, `/application`) and ES (`/es`, `/es/application`). Copy in `src/content/`. `src/legacy/` keeps the M1 JS for form validation and mobile menu (form components are intentionally uncontrolled). Form only simulates submission. | Vite, React 19, TS, React Router, Tailwind 4 | `npm run dev` (5173), `npm run build` |
-| `uis/backoffice` | Internal app, own layout. Tools: `/support/incident-analysis`, `/operations/suppliers`. Single API layer in `src/lib/api.ts`; label tables in `src/lib/types.ts`, `supplierTypes.ts`. | Vite, React 19, TS, React Router, Tailwind 4 | API first, then `npm run dev` (5174, proxies `/api` to 8000), `npm run build` |
-| `uis/talent-pipeline-tracker` | M3 candidate pipeline UI. Predates the convention; stays where it is. | Next.js 16, React 19, Tailwind 4, TS | `npm run dev` (3000), `npm run lint`, `npm run build` |
+| `uis/web` (public site) | EN (`/`, `/application`) and ES (`/es`, `/es/application`). Copy in `lib/public/content.ts`, components in `components/public` and `components/forms`, SEO via `lib/public/metadata.ts`. Form validation is a typed pure module (`lib/public/talentValidation.ts`) driven by React state; the form only simulates submission. | Next.js 16 App Router, React 19, TS, Tailwind 4 | `npm run dev`, `npm run build` |
+| `uis/web` (backoffice) | Internal app under `/backoffice` with its own root layout and client-side auth gate (`components/backoffice/BackofficeShell.tsx`). Tools: `/backoffice/support/incident-analysis`, `/backoffice/operations/suppliers`. Single API layer in `lib/backoffice/api.ts`; label tables in `lib/backoffice/types.ts`, `supplierTypes.ts`. | Next.js 16, React 19, TS, Tailwind 4 | Start the API first, then `npm run dev`; `next.config.ts` rewrites `/api`, `/auth`, `/users`, `/profiles`, `/suppliers` to FastAPI (`FASTAPI_URL`, default `http://127.0.0.1:8000`) |
+| `uis/web` (tracker) | M3 candidate pipeline UI at `/tracker`; talks to the external 4Geeks API. | Next.js 16, React 19, Tailwind 4, TS | `npm run dev` (3000), `npm run lint`, `npm run build` |
 | `services/api` | The only backend so far: incident analysis + supplier directory | FastAPI, Pydantic, TinyDB, pytest, uv | see below |
 | `src/` | M2 TypeScript domain models and utils (`types/models.ts`, `utils/{collections,search,transformations,validations}.ts`) | TypeScript | `npm run typecheck`, `npm run build` (repo root) |
 | `scripts/analyze.py` | CLI for the incident CSV; shares logic with `services/api` | Python | `python analyze.py <csv>` from a venv with `services/api/requirements.txt` |
@@ -39,7 +39,7 @@ Run (from `services/api`): create a venv, `pip install -r requirements-dev.txt`,
 | `PATCH /api/suppliers/{id}/status` | `active` or `suspended` |
 | `DELETE /api/suppliers/{id}` | Removes and returns it; the briefing prefers suspending (keeps history) |
 
-Supplier routes are served under both `/api/suppliers` and `/suppliers`. No CORS is configured; the backoffice uses the Vite dev proxy.
+Supplier routes are served under both `/api/suppliers` and `/suppliers`. No CORS is configured; the backoffice calls the same origin and Next.js rewrites proxy to FastAPI.
 
 ### Business rules worth remembering
 - **Incident CSV contains customer emails: never send it to an external AI tool; never print, log, export or echo an email** (console, export, API response, errors). The server keeps only aggregate counts of the last analysis.
@@ -48,11 +48,11 @@ Supplier routes are served under both `/api/suppliers` and `/suppliers`. No CORS
 - Seeder loads the briefing's 15 suppliers only into an empty DB. Seed renewal dates are in the past on purpose (school sample project); the backoffice highlights renewals within 60 days.
 - Storage: `services/api/data/suppliers.json` (override with `SUPPLIERS_DB_PATH`). The sample file is committed deliberately.
 
-## Tracker data model (uis/talent-pipeline-tracker)
+## Tracker data model (uis/web)
 API base `NEXT_PUBLIC_API_URL` (default `https://playground.4geeks.com/tracker/api/v1`) in git-ignored `.env.local`. Endpoints: `/records`, `/records/{id}`, `/records/{id}/notes`. Status: `received`, `in_progress`, `selected`, `discarded`. Stages: `pending`, `review`, `personal_interview`, `technical_interview`, `offer_presented`. Always render through `STATUS_LABELS` / `STAGE_LABELS` in `lib/types.ts`.
 
 ## Relation to the architecture proposal
 `docs/ARCHITECTURE_PROPOSAL.md` targets a single modular FastAPI app in `services/nexova-api/`, which does **not exist yet**. Until then `services/api/` is the only API tree; do not create a parallel one, and treat scaffolding `services/nexova-api/` as a developer decision. Intended migration (per `services/api/README.md`): `main.py` becomes the `customer_support` router, `analysis.py`/`models.py` its service layer, and `supplier_store.py` (TinyDB) is the single file to replace when moving to a real database.
 
 ## Where new code goes
-Public site -> `uis/website`; internal tools -> `uis/backoffice`; APIs -> `services/`; product AI -> `agents/`, `skills/`, `mcps/`; developer tooling -> `.agents/` (not product). Decision guide: root `README.md`, "Where should I put this?".
+Public site, backoffice and tracker -> `uis/web`; APIs -> `services/`; product AI -> `agents/`, `skills/`, `mcps/`; developer tooling -> `.agents/` (not product). Decision guide: root `README.md`, "Where should I put this?".

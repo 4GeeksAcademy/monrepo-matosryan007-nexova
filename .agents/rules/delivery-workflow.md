@@ -11,4 +11,4 @@ scope: always-active
 - Commit messages: imperative, one logical change per commit (e.g. `feat: add backoffice shell`).
 - Open a pull request into `main`; merge only after the developer approves.
 - Never stage `.env*`, `node_modules/`, `dist/` or `.gitignore` changes unless the developer asked for them.
-- Product code lives only in `uis/website`, `uis/backoffice`, `services/` (see `memory-bank/techContext.md`).
+- Product code lives only in `uis/web` (Next.js), `services/` (see `memory-bank/techContext.md`).

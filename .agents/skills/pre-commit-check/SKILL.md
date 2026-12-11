@@ -12,12 +12,12 @@ Decide whether the current working-tree change may be committed, and report PASS
 | Input | Required | Description |
 | --- | --- | --- |
 | `touched_paths` | yes | Files changed (default: output of `git status --porcelain`) |
-| `target_area` | yes | One of: `src` (root TypeScript), `uis/talent-pipeline-tracker`, `uis/website`, `uis/backoffice`, `services`, `docs-only` |
+| `target_area` | yes | One of: `src` (root TypeScript), `uis/web`, `services`, `docs-only` |
 | `briefing_need` | no | The `BRIEFING.md` department need the change serves |
 
 ## Steps
 1. Run `git status --porcelain` and list the changed files.
-2. Run the area checks: `src` → `npm run typecheck` and `npm run build` (repo root); `uis/talent-pipeline-tracker` → `npm run lint` and `npm run build` in that folder; `docs-only` → skip.
+2. Run the area checks: `src` → `npm run typecheck` and `npm run build` (repo root); `uis/web` → `npm run lint` and `npm run build` in that folder; `docs-only` → skip.
 3. Check changed paths against the protected list in `AGENTS.md` section 4.
 4. Check that no secret or generated file is staged.
 5. Check `memory-bank/progress.md` was updated when state changed.

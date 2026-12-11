@@ -20,7 +20,7 @@ Start here. This folder is the persistent context for any agent working in this 
 | Incident analysis project | [`services/data-analysis-utility/BRIEFING.md`](../services/data-analysis-utility/BRIEFING.md) | `codebase-map.md` |
 | Supplier directory project | [`services/supplier-directory/BRIEFING.md`](../services/supplier-directory/BRIEFING.md) | `codebase-map.md` |
 | Domain model exercise (M2) | `src/milestone2_context/` | `progress.md` |
-| Tracker app (M3) | `uis/talent-pipeline-tracker/memory-bank/` | `techContext.md` |
+| Tracker app (M3) | `uis/web/memory-bank/` | `techContext.md` |
 | Per-service / per-app usage | the folder's own `README.md` | `codebase-map.md` |
 
 If a digest and its source disagree, the source wins; fix the digest.
@@ -32,8 +32,8 @@ If a digest and its source disagree, the source wins; fix the digest.
 | `company-choice.md` | The developer's own notes on which departments and AI features they want to build (HR portal/agent, RAG support bot, CV scoring pipeline). Use it to prioritise, not as requirements. |
 | `agents/`, `skills/`, `mcps/`, `data/*`, `packages/`, `shared/`, `infra/`, `workflows/`, `internal/` READMEs | Template folder guides (EN + `.es.md`). Folders are still empty scaffolds; read the README before adding anything. |
 | `skills/data-analysis/` | Template skill (pandas cleaning script + `resources/common_metrics.md`). |
-| `uis/talent-pipeline-tracker/AGENTS.md` | Generated Next.js block; never edit. |
-| `uis/talent-pipeline-tracker/memory-bank/` | M3 task brief and checklist. `README.md` there is the create-next-app boilerplate. |
+| `uis/web/AGENTS.md` | Generated Next.js block; never edit. |
+| `uis/web/memory-bank/` | M3 task brief and checklist. `README.md` there is the create-next-app boilerplate. |
 
 ## Keeping this folder healthy
 - Changing state (new feature, merged PR, decision)? Update `progress.md` (workflow step 4 in `AGENTS.md`); add a row to its milestones table when something is delivered or merged.

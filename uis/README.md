@@ -13,3 +13,5 @@ Organize `uis/` by **different concerns** — each subfolder covers a distinct a
 - **Recommendation**: document in this file (or in sub-READMEs) the applications you add, their objective, the technology used, and how to run them.
 
 > _Estas instrucciones también están disponibles en [español](./README.es.md)._
+
+> **Current state:** `uis/web` is the single Next.js app (public site, `/backoffice`, `/tracker`). See [`MIGRATION.md`](../MIGRATION.md).
