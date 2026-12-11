@@ -40,6 +40,9 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiError('Could not reach the analysis service. Is it running?', 0);
   }
+  // An expired or invalid token on a protected call ends the session: the token is cleared, which
+  // makes the app shell redirect to /login. The login call itself is excluded (401 = bad credentials).
+  if (res.status === 401 && path !== '/auth/login') clearAccessToken();
   if (!res.ok) {
     let message = `The service returned an error (${res.status}).`;
     try {
@@ -144,6 +147,34 @@ export async function updateSupplierRate(id: number, monthly_rate: number, signa
 export async function updateSupplierStatus(id: number, status: SupplierStatus, signal?: AbortSignal): Promise<Supplier> {
   const res = await request(`/api/suppliers/${id}/status`, {
     method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ status }), signal,
+  });
+  return res.json();
+}
+
+// ---- Account ----
+export interface Profile {
+  id?: number;
+  user_id?: number;
+  name?: string | null;
+  phone?: string | null;
+  address?: string | null;
+}
+
+export interface Me {
+  email: string;
+  role: 'admin' | 'manager' | 'user';
+  profile: Profile | null;
+}
+
+export async function getMe(signal?: AbortSignal): Promise<Me> {
+  return (await request('/auth/me', { signal })).json();
+}
+
+export type ProfileFields = Pick<Profile, 'name' | 'phone' | 'address'>;
+
+export async function updateMyProfile(body: ProfileFields, signal?: AbortSignal): Promise<Profile> {
+  const res = await request('/profiles/me', {
+    method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(body), signal,
   });
   return res.json();
 }

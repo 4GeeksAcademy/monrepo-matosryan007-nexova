@@ -1,10 +1,9 @@
 "use client";
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { clearAccessToken, getAccessToken, subscribeToAuth } from '@/lib/backoffice/api';
-import LoginPage from './LoginPage';
 
 const BASE = '/backoffice';
 
@@ -22,12 +21,14 @@ function NavItem({ href, end, children }: { href: string; end?: boolean; childre
   );
 }
 
-/** Auth gate + sidebar. The token stays in localStorage as before (see MIGRATION.md). */
+/** Auth gate + sidebar (redirects to /login without a token). The token stays in localStorage as before (see MIGRATION.md). */
 export default function BackofficeShell({ children }: { children: ReactNode }) {
   // undefined on the server / first render: avoids flashing the login form before we can read storage.
   const token = useSyncExternalStore(subscribeToAuth, getAccessToken, () => undefined);
-  if (token === undefined) return null;
-  if (!token) return <LoginPage onAuthenticated={() => undefined} />;
+  const router = useRouter();
+  // Signed out (logout, missing token, or a 401 that cleared it): go to the login page.
+  useEffect(() => { if (token === null) router.replace('/login'); }, [token, router]);
+  if (!token) return null;
   return (
     <div className="flex min-h-screen">
       <aside className="w-60 shrink-0 bg-teal-950 p-4">
@@ -39,6 +40,8 @@ export default function BackofficeShell({ children }: { children: ReactNode }) {
           <NavItem href={`${BASE}/support/incident-analysis`}>Incident analysis</NavItem>
           <p className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-teal-300 uppercase">Operations</p>
           <NavItem href={`${BASE}/operations/suppliers`}>Supplier directory</NavItem>
+          <p className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-teal-300 uppercase">Account</p>
+          <NavItem href="/account/profile">My profile</NavItem>
         </nav>
       </aside>
       <main className="min-w-0 flex-1 p-8">{children}</main>

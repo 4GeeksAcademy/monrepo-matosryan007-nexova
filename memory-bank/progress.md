@@ -19,6 +19,7 @@ Dates are merge dates of PRs into `main`, taken from git history. A local `main`
 | Supplier fixes | Align with the course checklist: `uv run seed`, combinable filters, routes under `/api/suppliers` and `/suppliers`, `DELETE`, client-side category check | `feature/supplier-directory-fixes` | not opened | not merged | same as above | **In progress** (commit `d9148f6`) |
 | AUTH-01 authentication and route protection | TinyDB users/profiles, JWT login, password hashing, reusable current-user dependency, protected API routes | `feature/auth-01` | not opened | not merged | `services/api/` | **In progress** |
 | Next.js consolidation | Public site, backoffice and tracker merged into one Next.js App Router app; Vite apps, legacy JS and `index.html` pages removed; FastAPI proxied via rewrites; root and app on TypeScript 5 | `refactor` | not opened | not merged | `uis/web/` | **Done in code**; not yet visually verified in a browser. The M2 demo page is now the `/utilities` route |
+| Frontend auth + account | `/login` route, `/account/profile` (GET `/auth/me`, PUT `/profiles/me`), redirect to `/login` on sign-out or any 401 (token cleared in `lib/backoffice/api.ts`); shared `app/(portal)` root layout | `feature/frontend-auth` | not opened | not merged | `uis/web/` | Tested in Chrome against a throwaway DB; token stays in `localStorage` (cookie/middleware still deferred) |
 
 ## Feature notes
 - **Data analysis utility:** counts only, in memory; customer emails are never printed, logged or exported. 36 tests at delivery.
