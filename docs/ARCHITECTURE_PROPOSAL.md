@@ -124,8 +124,8 @@ services/
 ```
 
 Existing consumers and neighbours:
-- `uis/website` (Vite + React 19, public site) and `uis/backoffice` (internal app, **not yet created**) are the frontends of this API.
-- `uis/talent-pipeline-tracker` (Next.js, Milestone 3) predates the convention and currently talks to the external 4Geeks tracker API, not to Nexova's backend.
+- `uis/web` (Next.js App Router: public site, `/backoffice`, `/tracker`) is the frontend of this API.
+- `uis/web` (Next.js, Milestone 3) predates the convention and currently talks to the external 4Geeks tracker API, not to Nexova's backend.
 - `src/` holds Milestone 2 TypeScript domain models; Pydantic schemas should mirror them (candidate status `received/in_progress/selected/discarded`, stages `pending/review/personal_interview/technical_interview/offer_presented`) so UIs and API share vocabulary.
 - Product AI lives in `agents/`, `skills/`, `mcps/`. `.agents/` is developer tooling only, not product.
 
@@ -299,12 +299,12 @@ Production configuration should allow only the origins that need access.
 Environment variables should hold environment-specific configuration.
 
 Examples:
-- `VITE_API_URL`: API base URL for the Vite apps (`uis/website`, future `uis/backoffice`).
-- `NEXT_PUBLIC_API_URL`: API base URL for `uis/talent-pipeline-tracker` (Next.js). Today it points to the external 4Geeks tracker API; it would switch to the Nexova API only if the tracker is migrated.
+- `NEXT_PUBLIC_BACKOFFICE_API_URL` (optional) / `FASTAPI_URL` (server-side): the backoffice calls the same origin and `next.config.ts` rewrites to FastAPI; the first overrides the browser base URL, the second the rewrite target (default `http://127.0.0.1:8000`).
+- `NEXT_PUBLIC_API_URL`: API base URL for `uis/web` (Next.js). Today it points to the external 4Geeks tracker API; it would switch to the Nexova API only if the tracker is migrated.
 - `DATABASE_URL`: backend database connection.
 - `SECRET_KEY`: backend secret configuration.
 
-Secrets must not be exposed in frontend code or committed to the repository. Anything prefixed `VITE_` or `NEXT_PUBLIC_` is shipped to the browser, so it may only hold the public API URL, never a secret. `.env*` files are git-ignored.
+Secrets must not be exposed in frontend code or committed to the repository. Anything prefixed `NEXT_PUBLIC_` is shipped to the browser, so it may only hold the public API URL, never a secret. `.env*` files are git-ignored.
 
 ### Separate applications in one monorepo
 

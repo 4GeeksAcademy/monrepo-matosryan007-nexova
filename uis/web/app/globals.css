@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+/* Shared theme. Body colours are set per root layout (public site, backoffice, tracker).
+   The tracker loads Geist and exposes --font-geist-*; other areas fall back to system fonts. */
+@theme inline {
+  --font-sans: var(--font-geist-sans, ui-sans-serif), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono, ui-monospace), SFMono-Regular, Menlo, monospace;
+}

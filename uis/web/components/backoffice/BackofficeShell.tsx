@@ -1,0 +1,47 @@
+"use client";
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useSyncExternalStore, type ReactNode } from 'react';
+import { clearAccessToken, getAccessToken, subscribeToAuth } from '@/lib/backoffice/api';
+import LoginPage from './LoginPage';
+
+const BASE = '/backoffice';
+
+function NavItem({ href, end, children }: { href: string; end?: boolean; children: ReactNode }) {
+  const pathname = usePathname();
+  const active = end ? pathname === href : pathname.startsWith(href);
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      className={`block rounded-md px-3 py-2 text-sm font-medium ${active ? 'bg-teal-800 text-white' : 'text-teal-100 hover:bg-teal-900'}`}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/** Auth gate + sidebar. The token stays in localStorage as before (see MIGRATION.md). */
+export default function BackofficeShell({ children }: { children: ReactNode }) {
+  // undefined on the server / first render: avoids flashing the login form before we can read storage.
+  const token = useSyncExternalStore(subscribeToAuth, getAccessToken, () => undefined);
+  if (token === undefined) return null;
+  if (!token) return <LoginPage onAuthenticated={() => undefined} />;
+  return (
+    <div className="flex min-h-screen">
+      <aside className="w-60 shrink-0 bg-teal-950 p-4">
+        <p className="mb-6 px-3 text-lg font-semibold text-white">Nexova Backoffice</p>
+        <button onClick={clearAccessToken} className="mb-4 px-3 text-sm text-teal-200 underline">Sign out</button>
+        <nav aria-label="Main" className="space-y-1">
+          <NavItem href={BASE} end>Overview</NavItem>
+          <p className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-teal-300 uppercase">Customer Support</p>
+          <NavItem href={`${BASE}/support/incident-analysis`}>Incident analysis</NavItem>
+          <p className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-teal-300 uppercase">Operations</p>
+          <NavItem href={`${BASE}/operations/suppliers`}>Supplier directory</NavItem>
+        </nav>
+      </aside>
+      <main className="min-w-0 flex-1 p-8">{children}</main>
+    </div>
+  );
+}

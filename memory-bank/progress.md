@@ -1,6 +1,6 @@
 # Progress and milestones
 
-_Last updated: 2026-12-08. Update this file as step 4 of the pre-commit workflow in `AGENTS.md`._
+_Last updated: 2026-12-11. Update this file as step 4 of the pre-commit workflow in `AGENTS.md`._
 
 Dates are merge dates of PRs into `main`, taken from git history. A local `main` can lag `origin/main`, so run `git fetch` before trusting `git log main`.
 
@@ -9,7 +9,7 @@ Dates are merge dates of PRs into `main`, taken from git history. A local `main`
 | --- | --- | --- | --- | --- | --- | --- |
 | M1 | Public website, static HTML/CSS/JS, EN + ES, talent registration form | committed straight to `main` | none | 2026-10-20 | Was `Nexova_Public_Website/` (removed, recoverable from git history) | Superseded by the React site |
 | M2 | Domain models and data utilities (collections, search, transformations, validations) | `feature/domain-models` | #1 | 2026-10-28 | `src/` | Done |
-| M3 | Talent Pipeline Tracker (Next.js): list, filters, search, detail, status/stage changes, notes, register/edit candidate | `feature/talent-pipeline-tracker` | #2, #3 | 2026-11-13, 2026-11-17 | `uis/talent-pipeline-tracker/` | Done; uses the external 4Geeks tracker API |
+| M3 | Talent Pipeline Tracker (Next.js): list, filters, search, detail, status/stage changes, notes, register/edit candidate | `feature/talent-pipeline-tracker` | #2, #3 | 2026-11-13, 2026-11-17 | `uis/web/` | Done; uses the external 4Geeks tracker API |
 | Briefing | Full company briefing in root `BRIEFING.md` | on `main` | none | 2026-11-17 | `BRIEFING.md` | Done |
 | Agent infra | Root `AGENTS.md`, `memory-bank/`, `.agents/rules/`, `.agents/skills/pre-commit-check/` | `feature/ai-agent-setup` | #4 | 2026-11-17 | repo root | Done |
 | Public site v2 | React 19 + Vite + Tailwind 4, EN/ES, talent form; reuses legacy `validation.js` / `navigation.js` via init functions | `feature/react-public-website` | #5 | 2026-11-24 | `uis/website/` | Done; not visually verified in a browser |
@@ -18,6 +18,7 @@ Dates are merge dates of PRs into `main`, taken from git history. A local `main`
 | Supplier directory (Milestone 09) | TinyDB + Pydantic API, seeder, backoffice page | `feature/supplier-directory` | #8 | 2026-12-03 | `services/api/supplier_*.py`, `suppliers_router.py`, `uis/backoffice/` | Done; page not visually verified |
 | Supplier fixes | Align with the course checklist: `uv run seed`, combinable filters, routes under `/api/suppliers` and `/suppliers`, `DELETE`, client-side category check | `feature/supplier-directory-fixes` | not opened | not merged | same as above | **In progress** (commit `d9148f6`) |
 | AUTH-01 authentication and route protection | TinyDB users/profiles, JWT login, password hashing, reusable current-user dependency, protected API routes | `feature/auth-01` | not opened | not merged | `services/api/` | **In progress** |
+| Next.js consolidation | Public site, backoffice and tracker merged into one Next.js App Router app; Vite apps, legacy JS and `index.html` pages removed; FastAPI proxied via rewrites; root and app on TypeScript 5 | `refactor` | not opened | not merged | `uis/web/` | **Done in code**; not yet visually verified in a browser. The M2 demo page is now the `/utilities` route |
 
 ## Feature notes
 - **Data analysis utility:** counts only, in memory; customer emails are never printed, logged or exported. 36 tests at delivery.
@@ -35,7 +36,7 @@ Dates are merge dates of PRs into `main`, taken from git history. A local `main`
 | Architecture proposal | Technology (Sergio Molina): centralised backend with telemetry from day one |
 
 ## Not started
-- `uis/backoffice`: HR portal, dashboards and other departments (only the incident analysis and supplier tools exist).
+- Backoffice (`/backoffice`): HR portal, dashboards and other departments (only the incident analysis and supplier tools exist).
 - Central `services/nexova-api` (`services/api` is the first piece).
 - Product AI: CV scoring/ranking, RAG over candidates, support chatbot, communication agent, recommendations.
 - Telemetry/logging foundation.
@@ -51,4 +52,3 @@ Dates are merge dates of PRs into `main`, taken from git history. A local `main`
 - Which department's dashboard ships first in the backoffice.
 - Database engine and authentication scheme for the central API.
 - Whether to scaffold `services/nexova-api` now or keep growing `services/api`.
-- Whether the tracker moves under `uis/backoffice` later.

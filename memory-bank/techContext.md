@@ -6,8 +6,7 @@ One company, one repo. Each top-level folder has a single responsibility; read t
 | Path | What goes here |
 | --- | --- |
 | `/uis` | All frontend projects |
-| `./uis/website` | Public corporate website. Home route `/`, brand and copy aligned with `BRIEFING.md` (Marketing: Carmen Ruiz) |
-| `./uis/backoffice` | Internal company app. Own layout, separate from the public site, entry view on `/` (HR portal, dashboards, operations) |
+| `./uis/web` | The single Next.js (App Router) frontend. Public site `/`, `/es` (Marketing: Carmen Ruiz); internal backoffice `/backoffice` (own root layout); candidate tracker `/tracker` |
 | `/services` | Backend APIs and services (the template specifies a single centralised FastAPI app) |
 | `/data` | Datasets, schemas, pipelines |
 | `/agents`, `/skills`, `/mcps` | **Product** AI agents, skills and MCP servers that Nexova ships |
@@ -16,12 +15,12 @@ One company, one repo. Each top-level folder has a single responsibility; read t
 | `/memory-bank` | Persistent context for coding agents (this folder) |
 
 ## Existing code and known exceptions
-- `uis/website` — public site (Vite + React 19 + TypeScript + Tailwind 4, EN/ES). It replaced the Milestone 1 static site `Nexova_Public_Website/`, removed at developer request (recoverable from git history). The M1 form logic lives on in `uis/website/src/legacy/`.
-- `src/` — Milestone 2 TypeScript domain models and utils (`types/`, `utils/`, `milestone2_context/`). Built with `npm run typecheck` / `npm run build` at the repo root (TypeScript ^7). `dist/` is build output and is git-ignored.
-- `uis/talent-pipeline-tracker/` — Milestone 3 candidate pipeline UI. It predates the convention, so it stays where it is. New UIs go in `uis/website` or `uis/backoffice`.
+- `uis/web` also hosts the public site (replaced the Vite app `uis/website`, itself the successor of the Milestone 1 static site `Nexova_Public_Website/`; both recoverable from git history) and the backoffice (replaced the Vite app `uis/backoffice`). There are no Vite apps, `.html` pages or vanilla `.js` files left in the UIs. The FastAPI service stays in Python and is proxied by `next.config.ts` rewrites.
+- `src/` — Milestone 2 TypeScript domain models and utils (its interactive demo is the `/utilities` route in `uis/web`, importing via the `@m2/*` alias) (`types/`, `utils/`, `milestone2_context/`). Built with `npm run typecheck` / `npm run build` at the repo root (TypeScript ^5, same as the tracker). `dist/` is build output and is git-ignored.
+- `uis/web/` — renamed from `uis/talent-pipeline-tracker`; started as the Milestone 3 candidate pipeline UI and is now the one frontend app for the whole repo. New UI goes here as new routes.
 
-## Tracker stack (uis/talent-pipeline-tracker)
-Next.js 16.4.6, React 19.3.0, Tailwind CSS 4.3.3 (`@tailwindcss/turbopack`), TypeScript ^5, ESLint ^9. Scripts: `dev`, `build`, `start`, `lint`. Its own `AGENTS.md` carries a generated Next.js block that must stay untouched; read the guides in its `node_modules/next/dist/docs/` before using Next APIs, because they differ from older versions.
+## Tracker stack (uis/web)
+Next.js 16.4.6, React 19.3.0, Tailwind CSS 4.3.3 (`@tailwindcss/turbopack`), TypeScript ^5 (repo-wide), ESLint ^9. Root layouts per area: `app/(en)` and `app/es` (public, `lang` per locale), `app/backoffice`, `app/tracker`; `app/globals.css` holds only the shared Tailwind theme. Scripts: `dev`, `build`, `start`, `lint`. Its own `AGENTS.md` carries a generated Next.js block that must stay untouched; read the guides in its `node_modules/next/dist/docs/` before using Next APIs, because they differ from older versions.
 
 - API base URL from `NEXT_PUBLIC_API_URL` (default `https://playground.4geeks.com/tracker/api/v1`), configured in `.env.local` (git-ignored, never commit).
 - All requests go through the shared `request()` helper in `lib/api.ts` (async, typed `ApiError`, AbortSignal support).
