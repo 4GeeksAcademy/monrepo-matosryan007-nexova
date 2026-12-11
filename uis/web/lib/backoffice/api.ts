@@ -91,6 +91,27 @@ export async function login(email: string, password: string): Promise<string> {
   return data.access_token;
 }
 
+// ---- Password reset / change ----
+const postJson = (path: string, body: unknown) =>
+  request(path, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) });
+
+/** Always resolves with the same server message, whether or not the address has an account. */
+export async function forgotPassword(email: string): Promise<string> {
+  return (await (await postJson('/auth/forgot-password', { email })).json()).message;
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<string> {
+  return (await (await postJson('/auth/reset-password', { token, new_password: newPassword })).json()).message;
+}
+
+/** Needs a signed-in user (Bearer token). A wrong current password is a 400, not a session-ending 401.
+ *  The server retires every older token, so the fresh one it returns replaces the stored token. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<string> {
+  const data = await (await postJson('/auth/change-password', { current_password: currentPassword, new_password: newPassword })).json();
+  setAccessToken(data.access_token);
+  return data.message;
+}
+
 export async function analyzeIncidents(file: File, signal?: AbortSignal): Promise<AnalysisResult> {
   const form = new FormData();
   form.append('file', file);

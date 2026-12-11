@@ -15,3 +15,10 @@ Organize `uis/` by **different concerns** — each subfolder covers a distinct a
 > _Estas instrucciones también están disponibles en [español](./README.es.md)._
 
 > **Current state:** `uis/web` is the single Next.js app (public site, `/backoffice`, `/tracker`). See [`MIGRATION.md`](../MIGRATION.md).
+
+## Deploying `uis/web` on Vercel
+1. Import the GitHub repo in Vercel. Set **Root Directory** to `uis/web` and keep "Include source files outside of the Root Directory" **enabled** (the app imports `../../src` through the `@m2/*` alias). Framework preset: Next.js; build command `npm run build`.
+2. Environment variables (Production and Preview):
+   - `FASTAPI_URL`: public HTTPS URL of the FastAPI service. `next.config.ts` rewrites `/auth/*`, `/users`, `/profiles/*`, `/api/*` and `/suppliers*` to it at build time, so **redeploy after changing it**. Browser calls stay same-origin, so no CORS setup is needed.
+   - `NEXT_PUBLIC_API_URL`: the external 4Geeks tracker API (as in local `.env.local`).
+3. FastAPI is **not** hosted on Vercel: TinyDB writes JSON files and Vercel's filesystem is read-only/ephemeral, so accounts would vanish. Host it on a service with a persistent disk (Render, Railway, Fly) and set there: `JWT_SECRET_KEY`, `APP_BASE_URL` (the Vercel URL, used in reset-password emails), `RESEND_API_KEY`, `EMAIL_FROM`, `AUTH_DB_PATH` / `SUPPLIERS_DB_PATH` (on the persistent disk).

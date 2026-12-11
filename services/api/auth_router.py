@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from auth import create_access_token, get_current_user, verify_password
-from user_store import UserStore
+from email_service import send_password_reset_email
+from user_store import RESET_TOKEN_MINUTES, UserStore
 
 Role = Literal["admin", "manager", "user"]
 
@@ -38,6 +39,23 @@ class ProfileUpdate(ProfileFields):
     pass
 
 
+class ForgotPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=1)
+    new_password: str = Field(min_length=8)
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8)
+
+
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 user_router = APIRouter(prefix="/users", tags=["users"])
 profile_router = APIRouter(prefix="/profiles", tags=["profiles"])
@@ -48,7 +66,44 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], request: Reques
     record = UserStore.from_request(request).get_by_email(form.username)
     if not record or not record["is_active"] or not verify_password(form.password, record["hassed_password"]):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password", headers={"WWW-Authenticate": "Bearer"})
-    return {"access_token": create_access_token(record["id"]), "token_type": "bearer"}
+    return {"access_token": create_access_token(record["id"], record["token_version"]), "token_type": "bearer"}
+
+
+FORGOT_PASSWORD_MESSAGE = "If that address is in our system, you'll receive a link to reset your password."
+
+
+@auth_router.post("/forgot-password")
+def forgot_password(body: ForgotPasswordRequest, request: Request, background: BackgroundTasks):
+    """Always answers the same way, whether or not the address exists, so it cannot be used to find out
+    who has an account. The email is sent after the response, so timing does not give it away either."""
+    store = UserStore.from_request(request)
+    record = store.get_by_email(str(body.email))
+    if record and record["is_active"]:
+        token = store.create_reset_token(record["id"])
+        background.add_task(send_password_reset_email, record["email"], token, RESET_TOKEN_MINUTES)
+    return {"message": FORGOT_PASSWORD_MESSAGE}
+
+
+@auth_router.post("/reset-password")
+def reset_password(body: ResetPasswordRequest, request: Request):
+    store = UserStore.from_request(request)
+    user_id = store.consume_reset_token(body.token)
+    if user_id is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This reset link is invalid or has expired. Request a new one.")
+    store.set_password(user_id, body.new_password)
+    return {"message": "Password updated. You can now sign in."}
+
+
+@auth_router.post("/change-password")
+def change_password(body: ChangePasswordRequest, request: Request, current: Annotated[dict, Depends(get_current_user)]):
+    # A wrong current password is a 400, not a 401: the web client treats 401 as "session over".
+    if not verify_password(body.current_password, current["hassed_password"]):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect.")
+    if body.new_password == body.current_password:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The new password must be different from the current one.")
+    version = UserStore.from_request(request).set_password(current["id"], body.new_password)
+    # Every older token is now invalid (including the one used for this call), so hand back a fresh one.
+    return {"message": "Password changed.", "access_token": create_access_token(current["id"], version), "token_type": "bearer"}
 
 
 @auth_router.get("/me")

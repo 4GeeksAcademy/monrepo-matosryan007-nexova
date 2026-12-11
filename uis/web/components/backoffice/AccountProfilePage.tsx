@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { ApiError, getMe, updateMyProfile, type Me } from '@/lib/backoffice/api';
 
@@ -84,6 +85,14 @@ export default function AccountProfilePage() {
           </div>
         </form>
       )}
+
+      <section className="mt-8 flex items-center justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Password</h2>
+          <p className="mt-1 text-sm">Change the password you use to sign in.</p>
+        </div>
+        <Link href="/change-password" className="rounded-md border border-teal-800 px-4 py-2 text-sm font-medium text-teal-800 hover:bg-teal-50">Change password</Link>
+      </section>
     </div>
   );
 }
