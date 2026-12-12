@@ -85,8 +85,14 @@ def seed_rows(rows: Iterable[dict], store: IncidentStore) -> SeedReport:
     return report
 
 
-def seed_file(path: str | Path, store: IncidentStore) -> SeedReport:
+def read_rows(path: str | Path) -> list[dict]:
+    """The whole CSV in memory. Decoding and parsing errors (UnicodeDecodeError, csv.Error) surface here,
+    before anything is written, so a bad file never leaves a half-loaded database."""
     with Path(path).open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         check_columns(reader.fieldnames)
-        return seed_rows(reader, store)
+        return list(reader)
+
+
+def seed_file(path: str | Path, store: IncidentStore) -> SeedReport:
+    return seed_rows(read_rows(path), store)
