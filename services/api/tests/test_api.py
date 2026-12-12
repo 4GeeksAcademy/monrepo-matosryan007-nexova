@@ -9,12 +9,21 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import main as api  # noqa: E402
+from conftest import sign_in  # noqa: E402
 
 CSV_PATH = ROOT.parent.parent / "services" / "data-analysis-utility" / "incidents.csv"
-client = TestClient(api.app)
+client: TestClient  # set per test by the fixture below
 ANALYZE = "/api/incidents/analyze"
 EXPORT = "/api/incidents/results/export"
 needs_csv = pytest.mark.skipif(not CSV_PATH.exists(), reason="incidents.csv test data not present")
+
+
+@pytest.fixture(autouse=True)
+def _signed_in_client():
+    global client
+    with TestClient(api.app) as c:  # the context manager runs startup, which opens the databases
+        client = sign_in(c)
+        yield
 
 
 def upload(data: bytes, name: str = "incidents.csv"):
@@ -51,7 +60,7 @@ def test_responses_never_contain_emails():
 
 @needs_csv
 def test_get_export_returns_last_analysis():
-    api._last_result = None
+    api._last_results.clear()
     assert client.get(EXPORT).status_code == 404
     upload(CSV_PATH.read_bytes())
     res = client.get(EXPORT)
