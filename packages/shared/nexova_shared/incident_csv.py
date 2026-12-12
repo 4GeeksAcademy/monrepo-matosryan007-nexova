@@ -1,4 +1,7 @@
-"""Pydantic model and validation rules for a support-ticket (incident) row.
+"""Pydantic model and validation rules for a support-ticket (incident) CSV row.
+
+Shared package: the single implementation used by the CSV analyzer (CLI and API)
+and by the incident-manager seed. Do not copy it; import `nexova_shared.incident_csv`.
 
 Privacy: validation errors are mapped to a *rule code* only. The offending value
 (which may be a customer email) is never copied into a message or log.
@@ -20,6 +23,21 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+REQUIRED_COLUMNS = (
+    "ticket_id", "date", "client_company", "category", "description",
+    "agent_id", "status", "customer_email", "satisfaction_score",
+)
+
+
+class MissingColumnsError(ValueError):
+    """The CSV header lacks required columns (column names are not sensitive)."""
+
+
+def check_columns(fieldnames) -> None:
+    missing = [c for c in REQUIRED_COLUMNS if c not in (fieldnames or [])]
+    if missing:
+        raise MissingColumnsError(", ".join(missing))
 
 
 class Category(str, Enum):

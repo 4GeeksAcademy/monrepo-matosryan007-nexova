@@ -12,16 +12,10 @@ from typing import Iterable, Optional
 
 from pydantic import BaseModel
 
-from models import Category, Rule, Status, validate_row
-
-REQUIRED_COLUMNS = (
-    "ticket_id", "date", "client_company", "category", "description",
-    "agent_id", "status", "customer_email", "satisfaction_score",
+import shared_path  # noqa: F401  (puts packages/shared on sys.path)
+from nexova_shared.incident_csv import (
+    Category, MissingColumnsError, Rule, Status, check_columns, validate_row,
 )
-
-
-class MissingColumnsError(ValueError):
-    """The CSV header lacks required columns (column names are not sensitive)."""
 
 
 class AnalysisResult(BaseModel):
@@ -84,9 +78,7 @@ def analyze_file(path: str | Path) -> AnalysisResult:
     path = Path(path)
     with path.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
-        missing = [c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])]
-        if missing:
-            raise MissingColumnsError(", ".join(missing))
+        check_columns(reader.fieldnames)
         return analyze_rows(reader, source_file=path.name)
 
 
@@ -96,7 +88,5 @@ def analyze_bytes(data: bytes, source_file: str = "") -> AnalysisResult:
     Raises MissingColumnsError or UnicodeDecodeError / csv.Error for bad files.
     """
     reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""))
-    missing = [c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])]
-    if missing:
-        raise MissingColumnsError(", ".join(missing))
+    check_columns(reader.fieldnames)
     return analyze_rows(reader, source_file=source_file)

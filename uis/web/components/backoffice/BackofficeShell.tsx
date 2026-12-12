@@ -36,6 +36,9 @@ export default function BackofficeShell({ children }: { children: ReactNode }) {
         <button onClick={clearAccessToken} className="mb-4 px-3 text-sm text-teal-200 underline">Sign out</button>
         <nav aria-label="Main" className="space-y-1">
           <NavItem href={BASE} end>Overview</NavItem>
+          <p className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-teal-300 uppercase">Incidents</p>
+          <NavItem href={`${BASE}/incidents/new`}>Report an incident</NavItem>
+          <NavItem href={`${BASE}/incidents`} end>Incident list</NavItem>
           <p className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-teal-300 uppercase">Customer Support</p>
           <NavItem href={`${BASE}/support/incident-analysis`}>Incident analysis</NavItem>
           <p className="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-teal-300 uppercase">Operations</p>
