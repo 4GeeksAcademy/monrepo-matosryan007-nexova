@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import main as api  # noqa: E402
+from conftest import sign_in  # noqa: E402
 from seed import SUPPLIERS_SEED, main as seed_main  # noqa: E402
 
 BASE = "/api/suppliers"
@@ -21,7 +22,7 @@ NEW = {
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("SUPPLIERS_DB_PATH", str(tmp_path / "suppliers.json"))
     with TestClient(api.app) as c:  # context manager runs startup (open + seed)
-        yield c
+        yield sign_in(c)
 
 
 def test_seeded_on_startup_with_all_briefing_suppliers(client):
@@ -34,8 +35,10 @@ def test_seeded_on_startup_with_all_briefing_suppliers(client):
 def test_seed_is_idempotent_and_keeps_edits(tmp_path, monkeypatch):
     monkeypatch.setenv("SUPPLIERS_DB_PATH", str(tmp_path / "s.json"))
     with TestClient(api.app) as c:
+        sign_in(c)
         c.patch(f"{BASE}/1/rate", json={"monthly_rate": 9999})
     with TestClient(api.app) as c:  # restart: data persisted, not re-seeded
+        sign_in(c)
         rows = c.get(BASE).json()
         assert len(rows) == 15
         assert c.get(f"{BASE}/1").json()["monthly_rate"] == 9999
