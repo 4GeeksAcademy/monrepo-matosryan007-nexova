@@ -5,6 +5,7 @@ touches the database, so moving to Postgres later means replacing this file.
 """
 from __future__ import annotations
 
+import logging
 import os
 import threading
 from datetime import datetime, timezone
@@ -12,12 +13,16 @@ from pathlib import Path
 from typing import Optional
 
 from tinydb import TinyDB
-from tinydb.storages import JSONStorage, MemoryStorage
+from pydantic import ValidationError
+from tinydb.storages import MemoryStorage
 
 from incident_models import (
     BRANCHES, CATEGORIES, ORIGINS, STATUSES, Incident, IncidentIn, Summary, check_transition,
 )
 
+from storage import open_tinydb
+
+log = logging.getLogger("nexova.incidents")
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "incidents.json"
 
 
@@ -37,8 +42,7 @@ class IncidentStore:
     @classmethod
     def open(cls, path: Optional[str] = None) -> "IncidentStore":
         path = path or os.environ.get("INCIDENTS_DB_PATH") or str(DEFAULT_DB_PATH)
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        return cls(TinyDB(path, storage=JSONStorage), path)
+        return cls(open_tinydb(path, "incidents"), path)
 
     @classmethod
     def in_memory(cls) -> "IncidentStore":
@@ -78,14 +82,20 @@ class IncidentStore:
         """Newest first. Filters are combinable; an empty database gives an empty list."""
         with self._lock:
             docs = self._table.all()
-        out = [
-            self._to_incident(d)
-            for d in docs
-            if (status is None or d["status"] == status)
-            and (origin is None or d["origin"] == origin)
-            and (branch is None or d["branch"] == branch)
-            and (category is None or d["category"] == category)
-        ]
+        out = []
+        for d in docs:
+            if not (
+                (status is None or d.get("status") == status)
+                and (origin is None or d.get("origin") == origin)
+                and (branch is None or d.get("branch") == branch)
+                and (category is None or d.get("category") == category)
+            ):
+                continue
+            try:
+                out.append(self._to_incident(d))
+            except ValidationError:
+                # One damaged record must not take the whole list down; log it for the operator.
+                log.error("Skipping incident %s: stored data no longer matches the model", d.doc_id)
         return sorted(out, key=lambda i: (i.created_at, i.id), reverse=True)
 
     def update_status(self, incident_id: int, new_status: str) -> Optional[Incident]:
@@ -105,7 +115,9 @@ class IncidentStore:
         def tally(field: str, allowed: tuple[str, ...]) -> dict[str, int]:
             counts = {value: 0 for value in allowed}
             for d in docs:
-                counts[d[field]] = counts.get(d[field], 0) + 1
+                value = d.get(field)
+                if value in counts:  # a damaged record is not counted under an invented value
+                    counts[value] += 1
             return counts
 
         return Summary(
@@ -131,5 +143,10 @@ class IncidentStore:
             if any(d["source_id"] == source_id for d in self._imported.all()):
                 return None
             doc_id = self._table.insert(record)
-            self._imported.insert({"source_id": source_id})
+            try:
+                self._imported.insert({"source_id": source_id})
+            except Exception:
+                # Two writes cannot be atomic in TinyDB: undo the first so a re-run never duplicates it.
+                self._table.remove(doc_ids=[doc_id])
+                raise
             return self._to_incident(self._table.get(doc_id=doc_id))

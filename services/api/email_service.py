@@ -2,13 +2,16 @@
 
 Resend is called over plain HTTPS, so no extra dependency is needed. Configure:
 
-    RESEND_API_KEY   API key from the Resend dashboard (without it, emails are only logged)
+    RESEND_API_KEY   API key from the Resend dashboard (without it, the email is NOT sent)
+    DEV_LOG_EMAILS   set to 1 for local development only: with no API key, print the full email
+                     (including the reset link) to the log. Never enable it in production.
     EMAIL_FROM       sender, default "Nexova <onboarding@resend.dev>" (Resend's shared test sender,
                      which can only deliver to the email address of the Resend account owner)
     APP_BASE_URL     public URL of the web app, used to build links (default http://localhost:3000)
 """
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
@@ -24,14 +27,23 @@ def app_base_url() -> str:
     return os.getenv("APP_BASE_URL", "http://localhost:3000").rstrip("/")
 
 
+def _mask(address: str) -> str:
+    """j***@example.com: enough to recognise in a log, not enough to identify a person."""
+    name, _, domain = address.partition("@")
+    return f"{name[:1]}***@{domain}" if domain else "***"
+
+
 def send_email(to: str, subject: str, text: str, html: str | None = None) -> bool:
     """Send one email. Returns True when Resend accepted it. Never raises: callers run this in a
     background task, and a mail outage must not change the API response (it would reveal whether an
-    address exists)."""
+    address exists). Logs never contain the full address, the message body or provider response text."""
     api_key = os.getenv("RESEND_API_KEY")
     if not api_key:
-        # Development fallback: no key configured, so print the message instead of sending it.
-        logger.warning("RESEND_API_KEY is not set; email NOT sent. To: %s | Subject: %s\n%s", to, subject, text)
+        if os.getenv("DEV_LOG_EMAILS") == "1":
+            # Explicit local-development opt-in: the body holds the live reset link.
+            logger.warning("DEV_LOG_EMAILS: email NOT sent. To: %s | Subject: %s\n%s", to, subject, text)
+        else:
+            logger.warning("RESEND_API_KEY is not set; email to %s NOT sent (subject: %s).", _mask(to), subject)
         return False
     payload = {
         "from": os.getenv("EMAIL_FROM", "Nexova <onboarding@resend.dev>"),
@@ -55,9 +67,10 @@ def send_email(to: str, subject: str, text: str, html: str | None = None) -> boo
         with urllib.request.urlopen(req, timeout=10) as res:
             return 200 <= res.status < 300
     except urllib.error.HTTPError as err:
-        logger.error("Resend rejected the email (HTTP %s): %s", err.code, err.read().decode(errors="replace")[:300])
-    except (urllib.error.URLError, TimeoutError) as err:
-        logger.error("Could not reach Resend: %s", err)
+        logger.error("Resend rejected the email to %s (HTTP %s).", _mask(to), err.code)
+    except (OSError, http.client.HTTPException) as err:
+        # URLError, timeouts, resets and TLS failures are all OSError; log the type, not the text.
+        logger.error("Could not send the email to %s: %s", _mask(to), type(err).__name__)
     return False
 
 

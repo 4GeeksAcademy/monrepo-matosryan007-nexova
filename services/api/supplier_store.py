@@ -5,6 +5,7 @@ only, so swapping TinyDB for Postgres later means replacing this file.
 """
 from __future__ import annotations
 
+import logging
 import os
 import threading
 from datetime import datetime, timezone
@@ -12,9 +13,13 @@ from pathlib import Path
 from typing import Optional
 
 from tinydb import TinyDB
-from tinydb.storages import JSONStorage, MemoryStorage
+from tinydb.storages import MemoryStorage
+from pydantic import ValidationError
 
+from storage import open_tinydb
 from supplier_models import Category, Country, Status, Supplier, SupplierIn
+
+log = logging.getLogger("nexova.suppliers")
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "suppliers.json"
 
@@ -33,8 +38,7 @@ class SupplierStore:
     @classmethod
     def open(cls, path: Optional[str] = None) -> "SupplierStore":
         path = path or os.environ.get("SUPPLIERS_DB_PATH") or str(DEFAULT_DB_PATH)
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        return cls(TinyDB(path, storage=JSONStorage), path)
+        return cls(open_tinydb(path, "suppliers"), path)
 
     @classmethod
     def in_memory(cls) -> "SupplierStore":
@@ -76,13 +80,19 @@ class SupplierStore:
     ) -> list[Supplier]:
         with self._lock:
             docs = self._table.all()
-        out = [
-            self._to_supplier(d)
-            for d in docs
-            if (country is None or d["country"] == country)
-            and (category is None or category in d["categories"])
-            and (status is None or d["status"] == status)
-        ]
+        out = []
+        for d in docs:
+            if not (
+                (country is None or d.get("country") == country)
+                and (category is None or category in d.get("categories", []))
+                and (status is None or d.get("status") == status)
+            ):
+                continue
+            try:
+                out.append(self._to_supplier(d))
+            except ValidationError:
+                # One damaged record must not take the whole directory down; log it for the operator.
+                log.error("Skipping supplier %s: stored data no longer matches the model", d.doc_id)
         return sorted(out, key=lambda s: s.id)
 
     def update_rate(self, supplier_id: int, monthly_rate: float) -> Optional[Supplier]:

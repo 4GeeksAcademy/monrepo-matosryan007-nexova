@@ -1,10 +1,12 @@
-"""Error handling for the incident manager.
+"""One error-handling policy for the whole API (see .agents/rules/error-handling.md).
 
 - Validation problems on the incident endpoints return 400 with
   {"message": ..., "errors": [{"field": ..., "message": ...}]} in plain language.
-- Any unhandled exception returns 500 with a generic message; the details go to
-  the server log, never to the client.
-- Every other route keeps FastAPI's default 422 behaviour.
+- Validation problems everywhere else keep FastAPI's 422 + {"detail": [...]}, but WITHOUT the
+  submitted value (`input`) or its `ctx`: FastAPI echoes them by default, which would send a
+  rejected password or email back to the caller (and into proxy logs).
+- Any unhandled exception returns 500 with a generic message; the details go to the server log,
+  never to the client.
 """
 from __future__ import annotations
 
@@ -12,10 +14,7 @@ import logging
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.exception_handlers import (
-    http_exception_handler as default_http_handler,
-    request_validation_exception_handler as default_validation_handler,
-)
+from fastapi.exception_handlers import http_exception_handler as default_http_handler
 from fastapi.responses import JSONResponse
 
 log = logging.getLogger("nexova.api")
@@ -57,9 +56,14 @@ def _plain(error: dict) -> tuple[str, str]:
     return field, f"{label} is not valid."
 
 
+def _without_input(errors) -> list[dict]:
+    """pydantic errors reduced to where / what / kind: never the value that was submitted."""
+    return [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in errors]
+
+
 async def validation_handler(request: Request, exc: RequestValidationError):
     if not _is_manager_path(request.url.path):
-        return await default_validation_handler(request, exc)
+        return JSONResponse(status_code=422, content={"detail": _without_input(exc.errors())})
     errors = []
     for err in exc.errors():
         field, message = _plain(err)

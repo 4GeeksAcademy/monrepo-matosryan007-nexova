@@ -24,4 +24,4 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["analysis", "auth", "auth_router", "email_service", "errors", "incident_models", "incident_seed", "incident_store", "incidents_router", "main", "reporting", "shared_path", "seed", "supplier_models", "supplier_store", "suppliers_router", "user_store"]
+py-modules = ["analysis", "auth", "auth_router", "email_service", "errors", "incident_models", "incident_seed", "incident_store", "incidents_router", "main", "reporting", "shared_path", "seed", "storage", "supplier_models", "supplier_store", "suppliers_router", "user_store"]

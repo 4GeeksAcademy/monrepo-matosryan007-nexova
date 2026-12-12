@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { createCandidate, replaceCandidate } from "@/lib/api";
+import { createCandidate, describeError, replaceCandidate } from "@/lib/api";
 import type { Candidate, CandidateInput } from "@/lib/types";
 
 const field =
@@ -77,7 +77,7 @@ export function CandidateForm({
         : await createCandidate(input);
       onSaved(saved);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(describeError(err, "We couldn't save the candidate. Please try again."));
       setSaving(false);
     }
   }

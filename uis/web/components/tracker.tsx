@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { listCandidates } from "@/lib/api";
+import { describeError, listCandidates } from "@/lib/api";
 import {
   STAGES, STAGE_LABELS, STATUSES, STATUS_LABELS, stageLabel, statusLabel,
   type Candidate,
@@ -60,7 +60,7 @@ export function Tracker() {
       )
       .catch((e) => {
         if (e?.name === "AbortError") return;
-        setResult((r) => ({ ...r, key: requestKey, error: e.message ?? "Couldn't load candidates." }));
+        setResult((r) => ({ ...r, key: requestKey, error: describeError(e, "Couldn't load candidates.") }));
       });
     return () => ctrl.abort();
   }, [status, stage, query, page, reloadKey, requestKey]);

@@ -103,6 +103,9 @@ def main(argv: list[str] | None = None) -> int:
     except (UnicodeDecodeError, csv.Error):
         print("Error: the file is not a readable UTF-8 CSV.", file=sys.stderr)
         return 2
+    except OSError:  # permission denied, a directory, a locked file...
+        print(f"Error: the file cannot be read: {args.csv_file}", file=sys.stderr)
+        return 2
 
     print(render_report(result))
 
@@ -113,10 +116,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         try:
             answer = input("Export results to CSV? [y / n]: ").strip().lower()
-        except EOFError:
+        except (EOFError, KeyboardInterrupt):
             answer = "n"
     if answer in ("y", "yes"):
-        write_export(result, args.output)
+        try:
+            write_export(result, args.output)
+        except OSError:  # read-only folder, file open in Excel...
+            print(f"Error: could not write the export to {args.output}. Close the file if it is open, or use -o with another path.", file=sys.stderr)
+            return 1
         print(f"Results exported to {args.output}")
     return 0
 

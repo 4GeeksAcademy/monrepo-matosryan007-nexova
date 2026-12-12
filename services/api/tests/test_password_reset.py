@@ -128,8 +128,16 @@ def test_change_password(client):
     assert login(client, "new-password-2").status_code == 200
 
 
-def test_email_is_logged_not_sent_without_an_api_key(monkeypatch, caplog):
+def test_email_is_not_sent_and_the_link_is_not_logged_without_an_api_key(monkeypatch, caplog):
     monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.delenv("DEV_LOG_EMAILS", raising=False)
+    assert email_service.send_password_reset_email("a@example.com", "tok", 30) is False
+    assert "/reset-password?token=tok" not in caplog.text  # a live reset link must not end up in logs
+
+
+def test_dev_flag_logs_the_link_for_local_development(monkeypatch, caplog):
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.setenv("DEV_LOG_EMAILS", "1")
     assert email_service.send_password_reset_email("a@example.com", "tok", 30) is False
     assert "/reset-password?token=tok" in caplog.text
 
@@ -153,3 +161,11 @@ def test_resend_request_shape(monkeypatch):
     assert captured["req"].get_header("Authorization") == "Bearer re_test"
     assert captured["body"]["to"] == ["a@example.com"]
     assert "https://app.example.com/reset-password?token=tok" in captured["body"]["text"]
+
+
+def test_reset_for_a_deleted_account_is_a_clean_400(client):
+    client.post("/auth/forgot-password", json={"email": EMAIL})
+    token = client.sent[-1][1]
+    client.delete("/users/1", headers=bearer(client))  # the account is removed after the link was issued
+    res = client.post("/auth/reset-password", json={"token": token, "new_password": "brand-new-pass-1"})
+    assert res.status_code == 400 and "invalid or has expired" in res.json()["detail"]

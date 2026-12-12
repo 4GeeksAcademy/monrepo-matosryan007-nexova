@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import BarList from '@/components/backoffice/BarList';
 import { ApiError, analyzeIncidents, exportIncidentsCsv } from '@/lib/backoffice/api';
+import { describeError, isAbort } from '@/lib/errors';
 import {
   ALWAYS_SHOWN_RULES,
   CATEGORY_LABELS,
@@ -18,7 +19,7 @@ import {
 type State =
   | { phase: 'idle' }
   | { phase: 'loading'; fileName: string }
-  | { phase: 'error'; message: string }
+  | { phase: 'error'; message: string; retryFile?: File }
   | { phase: 'done'; result: AnalysisResult };
 
 function Tile({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: 'warn' }) {
@@ -52,8 +53,13 @@ export default function IncidentAnalysisPage() {
       const result = await analyzeIncidents(file, controller.signal);
       setState({ phase: 'done', result });
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setState({ phase: 'error', message: err instanceof ApiError ? err.message : 'Something went wrong.' });
+      if (isAbort(err)) return;
+      // Only a server or network failure is worth re-sending the same file; a rejected file needs a different one.
+      setState({
+        phase: 'error',
+        message: describeError(err, 'We could not analyse the file. Please try again.'),
+        retryFile: err instanceof ApiError && err.retryable ? file : undefined,
+      });
     } finally {
       if (inputRef.current) inputRef.current.value = '';
     }
@@ -76,7 +82,7 @@ export default function IncidentAnalysisPage() {
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setExportError(err instanceof ApiError ? err.message : 'The export failed.');
+      setExportError(describeError(err, 'We could not prepare the CSV. Please try again.'));
     } finally {
       setExporting(false);
     }
@@ -129,7 +135,10 @@ export default function IncidentAnalysisPage() {
         )}
         {state.phase === 'error' && (
           <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-            {state.message}
+            {state.message}{' '}
+            {state.retryFile
+              ? <button type="button" className="underline" onClick={() => void handleFile(state.retryFile)}>Try again</button>
+              : 'Choose or drop another CSV file to try again.'}
           </p>
         )}
       </div>

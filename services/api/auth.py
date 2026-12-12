@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -12,10 +13,20 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 
+log = logging.getLogger("nexova.auth")
 SECRET_KEY = os.getenv("JWT_SECRET_KEY")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30")))
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
+
+def require_secret() -> str:
+    """The signing key, or a loud log plus a 503. A missing key is a server misconfiguration, not a
+    caller mistake, so it must not look like "wrong credentials" (401)."""
+    if not SECRET_KEY:
+        log.error("JWT_SECRET_KEY is not set: sign-in and every protected route are unavailable. Set it and restart.")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Sign-in is temporarily unavailable. Please try again later.")
+    return SECRET_KEY
 
 
 def hash_password(password: str) -> str:
@@ -34,20 +45,18 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 def create_access_token(user_id: int, token_version: int = 0) -> str:
-    if not SECRET_KEY:
-        raise RuntimeError("JWT_SECRET_KEY must be configured")
+    secret = require_secret()
     expires = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    return jwt.encode({"sub": str(user_id), "pv": token_version, "exp": expires}, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode({"sub": str(user_id), "pv": token_version, "exp": expires}, secret, algorithm=ALGORITHM)
 
 
 def get_current_user(request: Request, token: Annotated[str, Depends(oauth2_scheme)]):
     from user_store import UserStore
 
     credentials_error = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication credentials", headers={"WWW-Authenticate": "Bearer"})
+    secret = require_secret()
     try:
-        if not SECRET_KEY:
-            raise JWTError("JWT_SECRET_KEY is not configured")
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, secret, algorithms=[ALGORITHM])
         user_id = int(payload.get("sub", ""))
         token_version = int(payload.get("pv", 0))
     except (JWTError, ValueError, TypeError):

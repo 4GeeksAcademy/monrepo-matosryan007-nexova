@@ -90,7 +90,8 @@ def reset_password(body: ResetPasswordRequest, request: Request):
     user_id = store.consume_reset_token(body.token)
     if user_id is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This reset link is invalid or has expired. Request a new one.")
-    store.set_password(user_id, body.new_password)
+    if store.set_password(user_id, body.new_password) is None:  # the account was deleted meanwhile
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This reset link is invalid or has expired. Request a new one.")
     return {"message": "Password updated. You can now sign in."}
 
 
@@ -102,6 +103,8 @@ def change_password(body: ChangePasswordRequest, request: Request, current: Anno
     if body.new_password == body.current_password:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The new password must be different from the current one.")
     version = UserStore.from_request(request).set_password(current["id"], body.new_password)
+    if version is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid authentication credentials", headers={"WWW-Authenticate": "Bearer"})
     # Every older token is now invalid (including the one used for this call), so hand back a fresh one.
     return {"message": "Password changed.", "access_token": create_access_token(current["id"], version), "token_type": "bearer"}
 
@@ -116,6 +119,8 @@ def get_me(request: Request, current: Annotated[dict, Depends(get_current_user)]
 def create_user(body: UserCreate, request: Request):
     user = UserStore.from_request(request).create_user(body)
     if user is None:
+        # Deliberate trade-off: the sign-up form must tell people the address is taken, so this does reveal
+        # that an account exists (unlike /auth/forgot-password). Add rate limiting before a public launch.
         raise HTTPException(409, "Email already registered")
     return user
 

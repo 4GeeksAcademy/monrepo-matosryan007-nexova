@@ -9,7 +9,8 @@ rows or emails. Error messages never echo file content.
 from __future__ import annotations
 
 import csv
-from contextlib import asynccontextmanager
+import logging
+from contextlib import ExitStack, asynccontextmanager, closing
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
@@ -25,27 +26,31 @@ import errors
 from incident_store import IncidentStore
 from incidents_router import router as incidents_router
 from suppliers_router import router as suppliers_router
+import auth
 from auth import get_current_user
 from auth_router import auth_router, user_router, profile_router
 from user_store import UserStore
 
+log = logging.getLogger("nexova.api")
+
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB; a month of tickets is ~15 KB per 100 rows
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Supplier directory: open the TinyDB file and seed it if empty, so the
     # directory is never empty on startup (path: SUPPLIERS_DB_PATH env var).
-    store = SupplierStore.open()
-    seed_database(store)
-    app.state.supplier_store = store
-    incident_store = IncidentStore.open()  # path: INCIDENTS_DB_PATH env var
-    app.state.incident_store = incident_store
-    user_store = UserStore.open()
-    app.state.user_store = user_store
-    yield
-    store.close()
-    incident_store.close()
-    user_store.close()
+    # ExitStack closes whatever was already opened if a later store fails to open (corrupt file,
+    # bad permissions): StorageError carries the clear message, and nothing is left half-open.
+    if not auth.SECRET_KEY:
+        log.error("JWT_SECRET_KEY is not set: the API will start, but sign-in and all protected routes will answer 503.")
+    with ExitStack() as stack:
+        store = stack.enter_context(closing(SupplierStore.open()))
+        seed_database(store)
+        app.state.supplier_store = store
+        app.state.incident_store = stack.enter_context(closing(IncidentStore.open()))  # INCIDENTS_DB_PATH
+        app.state.user_store = stack.enter_context(closing(UserStore.open()))
+        yield
 
 
 app = FastAPI(
@@ -70,9 +75,9 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-# Aggregate counts of the most recent analysis (never rows or emails), kept in
-# memory only so GET /api/incidents/results/export can serve it.
-_last_result: AnalysisResult | None = None
+# Aggregate counts of each user's most recent analysis (never rows or emails), kept in memory only
+# so GET /api/incidents/results/export can serve it. Keyed by user id so people never see each other's.
+_last_results: dict[int, AnalysisResult] = {}
 
 
 def _csv_response(result: AnalysisResult) -> Response:
@@ -83,9 +88,11 @@ def _csv_response(result: AnalysisResult) -> Response:
     )
 
 
-@app.post("/api/incidents/analyze", response_model=AnalysisResult, dependencies=[Depends(get_current_user)])
-async def analyze_incidents(file: Annotated[UploadFile, File(description="incidents CSV (UTF-8)")]):
-    global _last_result
+@app.post("/api/incidents/analyze", response_model=AnalysisResult)
+async def analyze_incidents(
+    file: Annotated[UploadFile, File(description="incidents CSV (UTF-8)")],
+    current: Annotated[dict, Depends(get_current_user)],
+):
     # Read at most limit+1 bytes so an oversized upload is rejected without
     # loading all of it.
     data = await file.read(MAX_UPLOAD_BYTES + 1)
@@ -99,16 +106,17 @@ async def analyze_incidents(file: Annotated[UploadFile, File(description="incide
         raise HTTPException(422, f"The CSV is missing required columns: {exc}") from None
     except (UnicodeDecodeError, csv.Error):
         raise HTTPException(422, "The file is not a readable UTF-8 CSV.") from None
-    _last_result = result
+    _last_results[current["id"]] = result
     return result
 
 
-@app.get("/api/incidents/results/export", dependencies=[Depends(get_current_user)])
-def export_last_results() -> Response:
-    """Download the most recent analysis as CSV (one metric per row)."""
-    if _last_result is None:
+@app.get("/api/incidents/results/export")
+def export_last_results(current: Annotated[dict, Depends(get_current_user)]) -> Response:
+    """Download your most recent analysis as CSV (one metric per row)."""
+    result = _last_results.get(current["id"])
+    if result is None:
         raise HTTPException(404, "No analysis available yet. Upload a CSV to /api/incidents/analyze first.")
-    return _csv_response(_last_result)
+    return _csv_response(result)
 
 
 @app.post("/api/incidents/results/export", dependencies=[Depends(get_current_user)])

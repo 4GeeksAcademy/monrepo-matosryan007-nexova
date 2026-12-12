@@ -7,6 +7,11 @@ Every record goes through the same pydantic validation as API input.
 """
 from __future__ import annotations
 
+import sys
+
+from pydantic import ValidationError
+
+from storage import StorageError
 from supplier_models import SupplierIn
 from supplier_store import SupplierStore
 
@@ -182,10 +187,20 @@ def seed_database(store: SupplierStore) -> int:
 
 def main() -> None:
     """Command-line entry point (`uv run seed`): seed the configured database and report."""
-    store = SupplierStore.open()
+    try:
+        store = SupplierStore.open()
+    except StorageError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
     try:
         inserted = seed_database(store)
         total = store.count()
+    except ValidationError:
+        print("Error: the built-in supplier seed data failed validation; nothing was inserted.", file=sys.stderr)
+        raise SystemExit(1) from None
+    except OSError:
+        print("Error: could not write to the suppliers database. Check the path and permissions.", file=sys.stderr)
+        raise SystemExit(1) from None
     finally:
         store.close()
     if inserted:

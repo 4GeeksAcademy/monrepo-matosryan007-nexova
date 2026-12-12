@@ -302,3 +302,69 @@ def test_seed_script_prints_a_summary_without_emails(tmp_path, capsys):
     assert "@" not in out
     assert seed_incidents.main([str(CSV_PATH), "--db", str(tmp_path / "i.json")]) == 0
     assert "Inserted ............. 0" in capsys.readouterr().out
+
+
+# ---- error-handling policy ----
+def test_validation_errors_elsewhere_do_not_echo_the_submitted_value(client):
+    res = client.post("/users", json={"email": "someone@example.com", "password": "pw7chrs"})
+    assert res.status_code == 422
+    assert "pw7chrs" not in res.text and '"input"' not in res.text and '"ctx"' not in res.text
+    assert res.json()["detail"][0]["loc"] == ["body", "password"]
+
+
+def test_missing_jwt_secret_is_a_503_not_a_misleading_401(client, monkeypatch):
+    monkeypatch.setattr(auth, "SECRET_KEY", None)
+    res = client.get(BASE)
+    assert res.status_code == 503 and "unavailable" in res.json()["detail"]
+
+
+def test_analysis_results_are_per_user(client):
+    client.post("/users", json={"email": "other@example.com", "password": "password-123"})
+    other = client.post("/auth/login", data={"username": "other@example.com", "password": "password-123"}).json()["access_token"]
+    csv_bytes = b"ticket_id,date,client_company,category,description,agent_id,status,customer_email,satisfaction_score\n"
+    assert client.post(f"{BASE}/analyze", files={"file": ("a.csv", csv_bytes, "text/csv")}).status_code == 200
+    assert client.get(f"{BASE}/results/export").status_code == 200
+    assert client.get(f"{BASE}/results/export", headers={"Authorization": f"Bearer {other}"}).status_code == 404
+
+
+def test_a_damaged_stored_incident_is_skipped_not_fatal(client):
+    create(client, title="good one")
+    store = client.app.state.incident_store
+    store._table.insert({"title": "broken", "status": "bogus"})  # not valid per the model
+    titles = [i["title"] for i in client.get(BASE).json()]
+    assert titles == ["good one"]
+    assert client.get(f"{BASE}/summary").json()["total"] == 2  # counted as stored, not invented values
+
+
+def test_corrupt_database_file_gives_a_clean_storage_error(tmp_path):
+    from storage import StorageError
+    bad = tmp_path / "incidents.json"
+    bad.write_text("{not json", encoding="utf-8")
+    with pytest.raises(StorageError) as exc:
+        IncidentStore.open(str(bad))
+    assert str(bad) not in str(exc.value) and "corrupt" in str(exc.value)
+
+
+def test_startup_closes_stores_already_opened_when_a_later_one_fails(tmp_path, monkeypatch):
+    from storage import StorageError
+    (tmp_path / "auth.json").write_text("{not json", encoding="utf-8")
+    monkeypatch.setenv("SUPPLIERS_DB_PATH", str(tmp_path / "suppliers.json"))
+    monkeypatch.setenv("INCIDENTS_DB_PATH", str(tmp_path / "incidents.json"))
+    monkeypatch.setenv("AUTH_DB_PATH", str(tmp_path / "auth.json"))
+    closed = []
+    real_close = IncidentStore.close
+    monkeypatch.setattr(IncidentStore, "close", lambda self: (closed.append(1), real_close(self)))
+    with pytest.raises(StorageError):
+        with TestClient(api.app):
+            pass
+    assert closed == [1]
+
+
+def test_seed_import_rolls_back_the_incident_if_the_ledger_write_fails(tmp_path, monkeypatch):
+    store = IncidentStore.in_memory()
+    record = {"title": "t", "description": "d", "category": "other", "status": "open", "origin": "customer",
+              "branch": "central", "created_at": "2024-01-01T00:00:00+00:00", "updated_at": "2024-01-01T00:00:00+00:00"}
+    monkeypatch.setattr(store._imported, "insert", lambda doc: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError):
+        store.import_historical("NXV-000001", record)
+    assert store.count() == 0  # no orphan incident, so a re-run cannot duplicate it

@@ -19,7 +19,8 @@ The CSV contains customer emails, so it is **never sent to an external AI tool**
 | `suppliers_router.py` | `/api/suppliers` endpoints |
 | `incident_models.py`, `incident_store.py`, `incidents_router.py` | Incident manager: models and lifecycle rules, TinyDB storage (`data/incidents.json`, override with `INCIDENTS_DB_PATH`), `/api/incidents` routes |
 | `incident_seed.py` | CSV -> incident-manager transformation used by `scripts/seed_incidents.py` |
-| `errors.py` | 400 field-level validation errors on the incident endpoints; generic 500 for any unhandled exception |
+| `errors.py` | The API's error policy: 400 field-level errors on the incident endpoints, 422 without echoed input elsewhere, generic 500 for any unhandled exception |
+| `storage.py` | `open_tinydb()` and `StorageError`: one clean failure for a corrupt or unreadable database file |
 | `tests/` | Briefing numbers, every rule, API behaviour, no-email-in-output checks |
 
 ## Run
@@ -58,7 +59,8 @@ A password change or reset bumps the user's `token_version`; every JWT carries i
 Email goes out through [Resend](https://resend.com) (`email_service.py`, no extra dependency). Optional environment:
 
 ```text
-RESEND_API_KEY=<key from the Resend dashboard>   # unset: the email is only logged, link included (local dev)
+RESEND_API_KEY=<key from the Resend dashboard>   # unset: the email is NOT sent (and, by default, not logged either; see DEV_LOG_EMAILS)
+DEV_LOG_EMAILS=1                                 # local development only: with no API key, print the whole email (reset link included) to the log. Off by default: logs then hold only a masked address
 EMAIL_FROM=Nexova <onboarding@resend.dev>        # default; this shared sender only delivers to the Resend account owner's address
 APP_BASE_URL=http://localhost:3000               # base of the link in the email
 RESET_TOKEN_EXPIRE_MINUTES=15
@@ -85,7 +87,7 @@ Central register of customer, branch and internal incidents. Briefing: [`../inci
 | `GET /api/incidents/{id}` | One incident, 404 if unknown |
 | `PATCH /api/incidents/{id}/status` | Only `status`. `open` -> `in_progress` or `discarded`; `in_progress` -> `resolved` or `discarded`; `resolved` and `discarded` are final. A forbidden move gives 400 on field `status` |
 
-Errors: validation problems return `400 {"message": ..., "errors": [{"field", "message"}]}` in plain language; any unhandled exception returns `500 {"message": <generic>}` and the details go only to the server log. The analyzer routes (`/analyze`, `/results/export`) and every other route keep their previous 422 behaviour.
+Errors (policy in [`.agents/rules/error-handling.md`](../../.agents/rules/error-handling.md)): validation problems on the incident endpoints return `400 {"message": ..., "errors": [{"field", "message"}]}` in plain language. Every other route keeps `422 {"detail": [...]}` but without the submitted value (`input`) or `ctx`, so a rejected password is never echoed back. Any unhandled exception returns `500 {"message": <generic>}` and the details go only to the server log. A missing `JWT_SECRET_KEY` logs an error and answers `503` (not a misleading 401). A corrupt database file stops startup with a clear `StorageError` message and closes whatever was already opened. `GET /api/incidents/results/export` returns the signed-in user's own last analysis.
 
 Seed the history with `python scripts/seed_incidents.py` (see [`scripts/README.md`](../../scripts/README.md)).
 
