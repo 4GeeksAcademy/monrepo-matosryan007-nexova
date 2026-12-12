@@ -153,3 +153,11 @@ def test_resend_request_shape(monkeypatch):
     assert captured["req"].get_header("Authorization") == "Bearer re_test"
     assert captured["body"]["to"] == ["a@example.com"]
     assert "https://app.example.com/reset-password?token=tok" in captured["body"]["text"]
+
+
+def test_reset_for_a_deleted_account_is_a_clean_400(client):
+    client.post("/auth/forgot-password", json={"email": EMAIL})
+    token = client.sent[-1][1]
+    client.delete("/users/1", headers=bearer(client))  # the account is removed after the link was issued
+    res = client.post("/auth/reset-password", json={"token": token, "new_password": "brand-new-pass-1"})
+    assert res.status_code == 400 and "invalid or has expired" in res.json()["detail"]

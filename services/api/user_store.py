@@ -8,9 +8,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from tinydb import Query, TinyDB
-from tinydb.storages import JSONStorage
 
 from auth import hash_password
+from storage import open_tinydb
 
 
 RESET_TOKEN_MINUTES = int(os.getenv("RESET_TOKEN_EXPIRE_MINUTES", "15"))
@@ -31,8 +31,7 @@ class UserStore:
     @classmethod
     def open(cls):
         path = os.getenv("AUTH_DB_PATH", str(Path(__file__).parent / "data" / "auth.json"))
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        return cls(TinyDB(path, storage=JSONStorage))
+        return cls(open_tinydb(path, "auth"))
 
     @classmethod
     def from_request(cls, request):
@@ -137,10 +136,14 @@ class UserStore:
                 return None
             return doc["user_id"]
 
-    def set_password(self, user_id: int, new_password: str) -> int:
-        """Store the new password and return the new token version (all earlier tokens become invalid)."""
+    def set_password(self, user_id: int, new_password: str) -> int | None:
+        """Store the new password and return the new token version (all earlier tokens become invalid).
+        None if the user no longer exists (e.g. deleted after a reset token was issued)."""
         with self.lock:
-            version = self.users.get(doc_id=user_id).get("token_version", 0) + 1
+            doc = self.users.get(doc_id=user_id)
+            if doc is None:
+                return None
+            version = doc.get("token_version", 0) + 1
             self.users.update({"hassed_password": hash_password(new_password), "token_version": version}, doc_ids=[user_id])
             self.resets.remove(Query().user_id == user_id)
         return version
