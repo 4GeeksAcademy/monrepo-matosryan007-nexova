@@ -1,14 +1,11 @@
+import { ApiError, describeError, errorFromResponse, isAbort, networkError, readJson } from "./errors";
 import type { Candidate, CandidateInput, ListResponse, Note } from "./types";
 
 const BASE = (
   process.env.NEXT_PUBLIC_API_URL || "https://playground.4geeks.com/tracker/api/v1"
 ).replace(/\/$/, "");
 
-export class ApiError extends Error {
-  constructor(message: string, public status?: number) {
-    super(message);
-  }
-}
+export { ApiError, describeError };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -18,26 +15,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { "Content-Type": "application/json", ...init?.headers },
     });
   } catch (e) {
-    if (e instanceof DOMException && e.name === "AbortError") throw e;
-    throw new ApiError("Can't reach the server. Check your connection and try again.");
+    if (isAbort(e)) throw e;
+    throw networkError();
   }
-  if (!res.ok) {
-    let msg = `Request failed (${res.status}).`;
-    try {
-      const body = await res.json();
-      if (typeof body?.error === "string") {
-        const extra = body.details && typeof body.details === "object" ? Object.values(body.details).join("; ") : "";
-        msg = extra ? `${body.error}: ${extra}` : body.error;
-      } else if (typeof body?.detail === "string") msg = body.detail;
-      else if (Array.isArray(body?.detail))
-        msg = body.detail
-          .map((d: { loc?: unknown[]; msg: string }) => `${d.loc?.slice(1).join(".") ?? ""} ${d.msg}`.trim())
-          .join("; ");
-    } catch {}
-    throw new ApiError(msg, res.status);
-  }
+  if (!res.ok) throw await errorFromResponse(res);
   if (res.status === 204) return undefined as T;
-  return res.json();
+  return readJson<T>(res);
 }
 
 export interface ListParams {
