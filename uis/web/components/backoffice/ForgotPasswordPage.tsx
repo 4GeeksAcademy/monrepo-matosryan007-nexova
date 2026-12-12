@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { forgotPassword } from '@/lib/backoffice/api';
+import { describeError } from '@/lib/errors';
 import AuthCard from './AuthCard';
 
 export default function ForgotPasswordPage() {
@@ -18,7 +19,7 @@ export default function ForgotPasswordPage() {
       // The server answers the same for every valid address, so nothing here reveals who has an account.
       setMessage(await forgotPassword(email));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+      setError(describeError(err, 'We could not send the link. Please try again.'));
     } finally { setBusy(false); }
   }
 

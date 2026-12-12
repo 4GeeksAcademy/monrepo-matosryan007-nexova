@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, useState } from 'react';
-import { resetPassword } from '@/lib/backoffice/api';
+import { ApiError, resetPassword } from '@/lib/backoffice/api';
+import { describeError } from '@/lib/errors';
 import AuthCard from './AuthCard';
 
 export default function ResetPasswordPage() {
@@ -13,6 +14,7 @@ export default function ResetPasswordPage() {
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [linkProblem, setLinkProblem] = useState(false); // the server rejected the token itself (400)
 
   if (!token) {
     return (
@@ -26,12 +28,13 @@ export default function ResetPasswordPage() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (password !== confirm) { setError('The two passwords do not match.'); return; }
-    setError(''); setBusy(true);
+    setError(''); setLinkProblem(false); setBusy(true);
     try {
       await resetPassword(token!, password);
       router.replace('/login?reset=1');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not reset your password.');
+      setLinkProblem(err instanceof ApiError && err.status === 400);
+      setError(describeError(err, 'We could not reset your password. Please try again.'));
       setBusy(false);
     }
   }
@@ -47,7 +50,7 @@ export default function ResetPasswordPage() {
         </label>
         {error && (
           <p role="alert" className="text-sm text-red-700">
-            {error} {error.includes('link') && <Link href="/forgot-password" className="underline">Request a new link</Link>}
+            {error} {linkProblem && <Link href="/forgot-password" className="underline">Request a new link</Link>}
           </p>
         )}
         <button disabled={busy} className="w-full rounded bg-teal-800 px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Please wait…' : 'Update password'}</button>

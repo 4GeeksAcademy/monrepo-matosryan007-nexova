@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { ApiError, changePassword } from '@/lib/backoffice/api';
+import { describeError } from '@/lib/errors';
 
 const input = 'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900';
 
@@ -26,7 +27,7 @@ export default function ChangePasswordPage() {
     } catch (err) {
       // A 401 has already cleared the token; the shell redirects to /login.
       if (err instanceof ApiError && err.status === 401) return;
-      setError(err instanceof Error ? err.message : 'Could not change your password.');
+      setError(describeError(err, 'We could not change your password. Please try again.'));
     } finally { setBusy(false); }
   }
 

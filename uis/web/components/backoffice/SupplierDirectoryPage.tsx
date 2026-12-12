@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { describeError } from '@/lib/errors';
 import {
-  ApiError,
   createSupplier,
   listSuppliers,
   updateSupplierRate,
@@ -40,7 +40,7 @@ function daysUntil(iso: string | null): number | null {
   return Math.round((new Date(`${iso}T00:00:00`).getTime() - today.getTime()) / 86_400_000);
 }
 
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong.');
+const errMsg = (e: unknown) => describeError(e, 'Something went wrong. Please try again.');
 
 function NewSupplierForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
   const [name, setName] = useState('');

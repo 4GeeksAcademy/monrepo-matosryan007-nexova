@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { ApiError, getMe, updateMyProfile, type Me } from '@/lib/backoffice/api';
+import { describeError } from '@/lib/errors';
 
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string };
 
@@ -15,6 +16,7 @@ export default function AccountProfilePage() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const [attempt, setAttempt] = useState(0); // bump to load again
 
   useEffect(() => {
     const controller = new AbortController();
@@ -29,10 +31,12 @@ export default function AccountProfilePage() {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         // A 401 has already cleared the token; the shell redirects to /login.
         if (err instanceof ApiError && err.status === 401) return;
-        setLoadError(err instanceof Error ? err.message : 'Could not load your account.');
+        setLoadError(describeError(err, 'We could not load your account.'));
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
+
+  const retry = () => { setLoadError(null); setAttempt((a) => a + 1); };
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -45,7 +49,7 @@ export default function AccountProfilePage() {
       setStatus({ kind: 'saved' });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return;
-      setStatus({ kind: 'error', message: err instanceof Error ? err.message : 'Could not save your profile.' });
+      setStatus({ kind: 'error', message: describeError(err, 'We could not save your profile. Please try again.') });
     }
   }
 
@@ -57,7 +61,10 @@ export default function AccountProfilePage() {
       <p className="mt-1 text-sm">Your account details. You can edit your name and contact information.</p>
 
       {loadError ? (
-        <p role="alert" className="mt-6 text-sm text-red-700">{loadError}</p>
+        <p role="alert" className="mt-6 text-sm text-red-700">
+          {loadError} <button className="underline" onClick={retry}>Try again</button>{' '}
+          or <Link href="/backoffice" className="underline">go back to the overview</Link>.
+        </p>
       ) : !me ? (
         <p className="mt-6 text-sm" role="status">Loading your profile…</p>
       ) : (

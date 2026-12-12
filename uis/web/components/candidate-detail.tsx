@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { addNote, deleteNote, getCandidate, listNotes, patchCandidate } from "@/lib/api";
+import { addNote, deleteNote, describeError, getCandidate, listNotes, patchCandidate } from "@/lib/api";
 import {
   STAGES, STAGE_LABELS, STATUSES, STATUS_LABELS,
   type Candidate, type Note,
@@ -46,7 +46,7 @@ export function CandidateDetail({
         })
         .catch((e) => {
           if (e?.name === "AbortError") return;
-          setLoadError(e.message);
+          setLoadError(describeError(e, "Couldn't load this candidate's details."));
           setLoading(false);
         });
     },
@@ -81,7 +81,7 @@ export function CandidateDetail({
       notify("Candidate updated");
     } catch (e) {
       setC(prev);
-      notify(e instanceof Error ? e.message : "Update failed", "error");
+      notify(describeError(e, "Update failed"), "error");
     } finally {
       setUpdating(false);
     }
@@ -101,7 +101,7 @@ export function CandidateDetail({
       setC((x) => ({ ...x, notes_count: next.length }));
       notify("Note added");
     } catch (e) {
-      notify(e instanceof Error ? e.message : "Couldn't add note", "error");
+      notify(describeError(e, "Couldn't add note"), "error");
     } finally {
       setAdding(false);
     }
@@ -118,7 +118,7 @@ export function CandidateDetail({
       setC((x) => ({ ...x, notes_count: next.length }));
       notify("Note deleted");
     } catch (e) {
-      notify(e instanceof Error ? e.message : "Couldn't delete note", "error");
+      notify(describeError(e, "Couldn't delete note"), "error");
     } finally {
       setDeleting(null);
     }
