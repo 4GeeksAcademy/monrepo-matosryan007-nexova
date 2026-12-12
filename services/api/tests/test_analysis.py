@@ -10,8 +10,9 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(REPO / "scripts"))
 
 import analyze  # noqa: E402
-from analysis import MissingColumnsError, analyze_file, analyze_rows  # noqa: E402
-from models import Category, Rule, Status  # noqa: E402
+import shared_path  # noqa: E402,F401
+from analysis import analyze_file, analyze_rows  # noqa: E402
+from nexova_shared.incident_csv import Category, MissingColumnsError, Rule, Status  # noqa: E402
 
 CSV_PATH = REPO / "services" / "data-analysis-utility" / "incidents.csv"
 needs_csv = pytest.mark.skipif(not CSV_PATH.exists(), reason="incidents.csv test data not present")

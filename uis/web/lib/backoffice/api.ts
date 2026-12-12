@@ -3,6 +3,7 @@
 // unset, requests go to the same origin and next.config.ts rewrites them to FastAPI.
 import type { AnalysisResult } from './types';
 import type { CountryCode, NewSupplier, Supplier, SupplierCategory, SupplierStatus } from './supplierTypes';
+import type { Incident, IncidentFilters, IncidentStatus, IncidentSummary, NewIncident } from './incidentTypes';
 
 const BASE_URL = process.env.NEXT_PUBLIC_BACKOFFICE_API_URL ?? '';
 
@@ -22,10 +23,13 @@ export function subscribeToAuth(callback: () => void): () => void {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** Per-field messages when the API says which field is wrong (incident endpoints, 400). */
+  fieldErrors: Record<string, string>;
+  constructor(message: string, status: number, fieldErrors: Record<string, string> = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -45,9 +49,17 @@ async function request(path: string, init: RequestInit): Promise<Response> {
   if (res.status === 401 && path !== '/auth/login') clearAccessToken();
   if (!res.ok) {
     let message = `The service returned an error (${res.status}).`;
+    const fieldErrors: Record<string, string> = {};
     try {
       const body = await res.json();
-      if (typeof body?.detail === 'string') message = body.detail;
+      if (Array.isArray(body?.errors)) {
+        // Incident endpoints: { message, errors: [{ field, message }] } in plain language.
+        for (const e of body.errors as { field?: string; message?: string }[]) {
+          if (e.field && e.message && !(e.field in fieldErrors)) fieldErrors[e.field] = e.message;
+        }
+        if (typeof body.message === 'string') message = body.message;
+      } else if (typeof body?.message === 'string') message = body.message;
+      else if (typeof body?.detail === 'string') message = body.detail;
       else if (Array.isArray(body?.detail)) {
         // FastAPI/pydantic validation errors (422): one line per problem.
         message = body.detail
@@ -60,7 +72,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     } catch {
       /* keep generic message */
     }
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, fieldErrors);
   }
   return res;
 }
@@ -170,6 +182,32 @@ export async function updateSupplierStatus(id: number, status: SupplierStatus, s
     method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ status }), signal,
   });
   return res.json();
+}
+
+// ---- Incident manager ----
+export async function createIncident(body: NewIncident, signal?: AbortSignal): Promise<Incident> {
+  const res = await request('/api/incidents', {
+    method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body), signal,
+  });
+  return res.json();
+}
+
+export async function listIncidents(filters: IncidentFilters, signal?: AbortSignal): Promise<Incident[]> {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value) qs.set(key, value);
+  const res = await request(`/api/incidents${qs.size ? `?${qs}` : ''}`, { signal });
+  return res.json();
+}
+
+export async function updateIncidentStatus(id: number, status: IncidentStatus, signal?: AbortSignal): Promise<Incident> {
+  const res = await request(`/api/incidents/${id}/status`, {
+    method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ status }), signal,
+  });
+  return res.json();
+}
+
+export async function getIncidentSummary(signal?: AbortSignal): Promise<IncidentSummary> {
+  return (await request('/api/incidents/summary', { signal })).json();
 }
 
 // ---- Account ----

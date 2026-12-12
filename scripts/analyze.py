@@ -15,8 +15,9 @@ from pathlib import Path
 # The validation/analysis logic lives in the API service so both share it.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "services" / "api"))
 
-from analysis import AnalysisResult, MissingColumnsError, analyze_file
-from models import RULE_LABELS
+import shared_path  # noqa: F401, E402
+from analysis import AnalysisResult, analyze_file
+from nexova_shared.incident_csv import RULE_LABELS, MissingColumnsError
 from reporting import SCORE_LABELS, export_csv_text, export_rows, invalid_rows, pct  # noqa: F401
 
 WIDTH = 60

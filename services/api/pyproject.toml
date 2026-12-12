@@ -1,7 +1,7 @@
 [project]
 name = "nexova-api"
 version = "0.2.0"
-description = "Nexova API: support-ticket CSV analysis and the supplier directory"
+description = "Nexova API: support-ticket CSV analysis, the incident manager and the supplier directory"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.12,<3",
@@ -24,4 +24,4 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["analysis", "auth", "auth_router", "email_service", "main", "models", "reporting", "seed", "supplier_models", "supplier_store", "suppliers_router", "user_store"]
+py-modules = ["analysis", "auth", "auth_router", "email_service", "errors", "incident_models", "incident_seed", "incident_store", "incidents_router", "main", "reporting", "shared_path", "seed", "supplier_models", "supplier_store", "suppliers_router", "user_store"]

@@ -13,4 +13,5 @@ Each subfolder inside `services/` must correspond to **one specific service** (f
 | Folder | Purpose |
 | --- | --- |
 | `api/` | Incident (support-ticket) analysis API and shared validation/analysis logic. See `api/README.md`. |
+| `incident-manager/` | Briefing for the centralized incident manager (no code; the API is in `api/`, the UI in `uis/web` under `/backoffice/incidents`). |
 | `data-analysis-utility/` | Briefing, test data and overview for the incident analysis project (no code). |

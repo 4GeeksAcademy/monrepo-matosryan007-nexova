@@ -1,6 +1,6 @@
 # Progress and milestones
 
-_Last updated: 2026-12-11. Update this file as step 4 of the pre-commit workflow in `AGENTS.md`._
+_Last updated: 2026-12-12. Update this file as step 4 of the pre-commit workflow in `AGENTS.md`._
 
 Dates are merge dates of PRs into `main`, taken from git history. A local `main` can lag `origin/main`, so run `git fetch` before trusting `git log main`.
 
@@ -22,17 +22,22 @@ Dates are merge dates of PRs into `main`, taken from git history. A local `main`
 | Frontend auth + account | `/login` route, `/account/profile` (GET `/auth/me`, PUT `/profiles/me`), redirect to `/login` on sign-out or any 401 (token cleared in `lib/backoffice/api.ts`); shared `app/(portal)` root layout | `feature/frontend-auth` | not opened | not merged | `uis/web/` | Tested in Chrome against a throwaway DB; token stays in `localStorage` (cookie/middleware still deferred) |
 | Password reset | `POST /auth/forgot-password`, `/auth/reset-password`, `/auth/change-password`; pages `/forgot-password`, `/reset-password`, `/change-password`; Resend email; "Forgot your password?" on login, "Change password" on the account page | `feature/password-reset` | not opened | not merged | `services/api/`, `uis/web/` | Reset token lasts 15 min. A password change/reset bumps `token_version`, retiring all older JWTs; `change-password` returns a fresh token and login after a reset issues a new one. Tested in Chrome with emails logged (not sent via real Resend); no rate limiting yet. Vercel deploy steps in `uis/README.md` (not deployed yet) |
 
+| Incident manager | Central incident register replacing helpdesk logging by agents: model/lifecycle, 5 endpoints, 400/500 error handling, CSV history seed (`scripts/seed_incidents.py`), backoffice report form, list with inline status change, summary panel | `feature/incident-manager` (branched from `feature/password-reset`) | not opened | not merged | `services/api/`, `scripts/`, `uis/web/`, `services/incident-manager/`, `packages/shared/` | CSV validation moved from `services/api/models.py` to `packages/shared/nexova_shared/incident_csv.py` and reused by API, CLI and seed. 38 new tests pass; seed reproduces the briefing (96 inserted: open 27, resolved 56, discarded 13; technical_failure 49, process_error 35, client_complaint 12). Checked in Chrome on throwaway DBs (form errors, branch highlight, filters, status change, revert on failure). 33 older tests in `test_api.py`/`test_suppliers.py` fail on a clean HEAD (they call protected routes without a token). English-only UI. No pagination |
+
 ## Feature notes
 - **Data analysis utility:** counts only, in memory; customer emails are never printed, logged or exported. 36 tests at delivery.
 - **Supplier directory:** the seeder loads the 15 briefing suppliers only into an empty DB; rate updates record `updated_at`; list filters `country`/`category`/`status`. `DELETE` was added at the course checklist's request (the briefing prefers suspending). The backoffice page `/operations/suppliers` has filters, a new-supplier form, rate edit, suspend/activate and a 60-day renewal highlight. Seed renewal dates are past on purpose (school sample project). `.gitignore` is unchanged so everything stays visible in the repo. 65 tests passed at last record.
 - **Public site:** replaced `Nexova_Public_Website/` at the developer's request.
 - **AUTH-01:** User records now contain TinyDB `id`, email, `hassed_password`, active state, validated role and creation timestamp; registration can create the linked profile, and `/profiles/me` is owner-scoped.
 
+- **Incident manager:** serves Sergio Molina (CTO), Roberto Díaz (Support) and Laura Mendoza (CEO): one structured record instead of email/Slack/word of mouth. The seed's ticket ids are kept only in a separate `imported_sources` table for duplicate control, never on an incident. `sla_breach` is a plain category, so an alert filter is a one-line addition later.
+
 ## What each delivered piece serves in the briefing
 | Delivered | Department need |
 | --- | --- |
 | Public site | Marketing (Carmen Ruiz): website redesign, talent registration |
 | M2 models/utilities, M3 tracker | Talent Selection (Javier Almeida): real-time candidate status, pipeline |
+| Incident manager | CTO / Support / Executive: centralized incident visibility |
 | Incident analysis | Customer Support (Roberto Díaz): visibility into ticket quality and satisfaction |
 | Supplier directory | HR/Operations (Patricia Solís): single source of truth replacing her spreadsheet |
 | Architecture proposal | Technology (Sergio Molina): centralised backend with telemetry from day one |

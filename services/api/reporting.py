@@ -5,7 +5,8 @@ import csv
 import io
 
 from analysis import AnalysisResult
-from models import RULE_LABELS, Rule
+import shared_path  # noqa: F401  (puts packages/shared on sys.path)
+from nexova_shared.incident_csv import RULE_LABELS, Rule
 
 SCORE_LABELS = {
     1: "Very dissatisfied",

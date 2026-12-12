@@ -15,10 +15,15 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import Response
 
-from analysis import AnalysisResult, MissingColumnsError, analyze_bytes
+import shared_path  # noqa: F401  (puts packages/shared on sys.path)
+from nexova_shared.incident_csv import MissingColumnsError
+from analysis import AnalysisResult, analyze_bytes
 from reporting import export_csv_text
 from seed import seed_database
 from supplier_store import SupplierStore
+import errors
+from incident_store import IncidentStore
+from incidents_router import router as incidents_router
 from suppliers_router import router as suppliers_router
 from auth import get_current_user
 from auth_router import auth_router, user_router, profile_router
@@ -33,21 +38,28 @@ async def lifespan(app: FastAPI):
     store = SupplierStore.open()
     seed_database(store)
     app.state.supplier_store = store
+    incident_store = IncidentStore.open()  # path: INCIDENTS_DB_PATH env var
+    app.state.incident_store = incident_store
     user_store = UserStore.open()
     app.state.user_store = user_store
     yield
     store.close()
+    incident_store.close()
     user_store.close()
 
 
 app = FastAPI(
     title="Nexova API",
     version="0.2.0",
-    description="Support-ticket CSV analysis and the supplier directory.",
+    description="Support-ticket CSV analysis, the incident manager and the supplier directory.",
     lifespan=lifespan,
 )
 app.include_router(suppliers_router, prefix="/api/suppliers")
 app.include_router(suppliers_router, prefix="/suppliers")  # same routes, path as in the course spec
+# Incident manager. It shares the /api/incidents prefix with the CSV analyzer routes below
+# (/analyze, /results/export); the paths never overlap.
+app.include_router(incidents_router, prefix="/api/incidents")
+errors.register(app)
 app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(profile_router)
