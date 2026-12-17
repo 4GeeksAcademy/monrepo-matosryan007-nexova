@@ -16,6 +16,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import http_exception_handler as default_http_handler
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 log = logging.getLogger("nexova.api")
 
@@ -78,6 +79,13 @@ async def http_handler(request: Request, exc: HTTPException):
     return await default_http_handler(request, exc)
 
 
+async def database_handler(request: Request, exc: SQLAlchemyError):
+    # Expected failure of the Supabase connection (down, bad credentials, timeout): 503, never the driver's text,
+    # which can contain the host name or the connection string.
+    log.error("Inventory database error on %s %s: %s", request.method, request.url.path, type(exc).__name__)
+    return JSONResponse(status_code=503, content={"message": "The inventory database is unavailable. Please try again later."})
+
+
 async def unhandled_handler(request: Request, exc: Exception):
     log.exception("Unhandled error on %s %s", request.method, request.url.path)
     return JSONResponse(status_code=500, content={"message": "Something went wrong on our side. Please try again later."})
@@ -86,4 +94,5 @@ async def unhandled_handler(request: Request, exc: Exception):
 def register(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, validation_handler)
     app.add_exception_handler(HTTPException, http_handler)
+    app.add_exception_handler(SQLAlchemyError, database_handler)
     app.add_exception_handler(Exception, unhandled_handler)

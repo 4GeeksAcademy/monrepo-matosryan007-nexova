@@ -11,6 +11,8 @@ dependencies = [
     "tinydb>=4.8",
     "python-jose[cryptography]>=3.3",
     "email-validator>=2.0",
+    "sqlmodel>=0.0.51",
+    "psycopg2-binary>=2.9.13",
 ]
 
 [dependency-groups]
@@ -18,10 +20,12 @@ dev = ["pytest>=8", "httpx>=0.27"]
 
 [project.scripts]
 seed = "seed:main"
+seed-inventory = "inventory_seed:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["analysis", "auth", "auth_router", "email_service", "errors", "incident_models", "incident_seed", "incident_store", "incidents_router", "main", "reporting", "shared_path", "seed", "storage", "supplier_models", "supplier_store", "suppliers_router", "user_store"]
+packages = ["routers"]
+py-modules = ["analysis", "auth", "auth_router", "database", "email_service", "errors", "incident_models", "incident_seed", "incident_store", "incidents_router", "inventory_seed", "main", "models", "reporting", "schemas", "shared_path", "seed", "storage", "supplier_models", "supplier_store", "suppliers_router", "user_store"]

@@ -15,6 +15,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import Response
+from sqlalchemy.exc import SQLAlchemyError
 
 import shared_path  # noqa: F401  (puts packages/shared on sys.path)
 from nexova_shared.incident_csv import MissingColumnsError
@@ -30,6 +31,8 @@ import auth
 from auth import get_current_user
 from auth_router import auth_router, user_router, profile_router
 from user_store import UserStore
+from database import create_db_and_tables
+from routers.inventory import router as inventory_router
 
 log = logging.getLogger("nexova.api")
 
@@ -50,6 +53,12 @@ async def lifespan(app: FastAPI):
         app.state.supplier_store = store
         app.state.incident_store = stack.enter_context(closing(IncidentStore.open()))  # INCIDENTS_DB_PATH
         app.state.user_store = stack.enter_context(closing(UserStore.open()))
+        # Inventory (Supabase Postgres). A missing or unreachable database must not stop the TinyDB
+        # features from working: log the kind of failure and let /inventory answer 503.
+        try:
+            create_db_and_tables()
+        except SQLAlchemyError as exc:
+            log.error("Cannot reach the inventory database (%s): /inventory will answer 503.", type(exc).__name__)
         yield
 
 
@@ -68,6 +77,7 @@ errors.register(app)
 app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(profile_router)
+app.include_router(inventory_router)  # /inventory/...
 
 
 @app.get("/api/health")
