@@ -76,6 +76,27 @@ RESET_TOKEN_EXPIRE_MINUTES=15
 
 The upload is processed in memory: never written to disk, never logged, error messages never echo file content. The server keeps only the aggregate counts of the last analysis in memory (no rows, no emails). No CORS is configured; the backoffice reaches the API through the Vite dev proxy.
 
+## Inventory (`/inventory`, Supabase Postgres via SQLModel)
+Equipment and supplies for both offices (Sergio Molina, NXV-0201). Two databases run side by side: TinyDB keeps users and auth, Supabase keeps assets and orders. Orders store the TinyDB user's `uuid` (taken from the signed-in user, never from the request); there is no user table in Supabase.
+
+Files: `database.py` (engine from `DATABASE_URL`, `get_db`), `models.py` (ORM), `schemas.py` (request/response, never ORM objects), `routers/inventory.py`, `inventory_seed.py`.
+
+| Method + path | Does |
+| --- | --- |
+| `GET /inventory/products` | All assets with computed `current_stock` |
+| `POST /inventory/products` | New asset (409 if the SKU exists; sending `current_stock` is rejected) |
+| `GET /inventory/products/{id}` | One asset with stock (404 if unknown) |
+| `POST /inventory/orders/inbound` | Delivery (`AssetEntry`): adds stock |
+| `POST /inventory/orders/outbound` | Allocation or consumption (`AssetExit`): 400 `Insufficient stock for asset '...'` if it exceeds stock; nothing is written. `assigned_to` is required for `allocation` and must be empty for `consumption` (422) |
+| `GET /inventory/orders` | `{entries, exits}`, newest first, each with its asset |
+
+`current_stock = SUM(entries) - SUM(exits)` is computed on every read and is not a column. The database also enforces the foreign keys, `quantity > 0`, the allowed categories/offices/exit types and the `assigned_to` rule. Exits lock the asset row (`FOR UPDATE`) so two simultaneous exits cannot both pass the stock check. All routes need a Bearer token. Without `DATABASE_URL`, or if Supabase is unreachable, `/inventory` answers 503 and the rest of the API keeps working.
+
+```bash
+uvicorn main:app --reload --env-file .env             # creates the tables on startup if missing
+uv run --env-file .env seed-inventory                 # 6 assets, 7 deliveries, 5 exits; only into an empty table
+```
+
 ## Incident manager (`/api/incidents`)
 Central register of customer, branch and internal incidents. Briefing: [`../incident-manager/BRIEFING.md`](../incident-manager/BRIEFING.md). All routes need a Bearer token. Allowed values (categories, branches, origins, statuses) are exactly the briefing's; see `incident_models.py`.
 
