@@ -4,6 +4,7 @@ import hashlib
 import os
 import secrets
 import threading
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -47,7 +48,8 @@ class UserStore:
     @classmethod
     def _with_secrets(cls, doc):
         # token_version: bumped on every password change; JWTs carry it, so older ones stop working.
-        return {**cls._public(doc), "hassed_password": doc["hassed_password"], "token_version": doc.get("token_version", 0)}
+        return {**cls._public(doc), "hassed_password": doc["hassed_password"], "token_version": doc.get("token_version", 0),
+                "uuid": doc.get("uuid")}
 
     def create_user(self, body):
         with self.lock:
@@ -59,6 +61,7 @@ class UserStore:
                 "hassed_password": hash_password(body.password),
                 "is_active": body.is_active,
                 "role": body.role,
+                "uuid": str(uuid.uuid4()),  # stable id other databases (inventory) can reference
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
             fields = {k: v for k, v in body.model_dump().items() if k in {"name", "phone", "address"}}
@@ -71,6 +74,11 @@ class UserStore:
 
     def get_auth_user(self, user_id: int):
         doc = self.users.get(doc_id=user_id)
+        if doc and not doc.get("uuid"):
+            # Accounts created before the uuid existed get theirs the first time they sign in.
+            with self.lock:
+                self.users.update({"uuid": str(uuid.uuid4())}, doc_ids=[user_id])
+                doc = self.users.get(doc_id=user_id)
         return self._with_secrets(doc) if doc else None
 
     def get_by_email(self, email: str):
