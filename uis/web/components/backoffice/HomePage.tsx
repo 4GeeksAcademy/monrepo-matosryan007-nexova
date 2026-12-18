@@ -38,6 +38,17 @@ export default function HomePage() {
           whether each one is active or suspended.
         </p>
       </Link>
+      <Link
+        href="/backoffice/inventory/products"
+        className="mt-4 block rounded-lg border border-slate-200 bg-white p-5 hover:border-teal-600"
+      >
+        <p className="text-xs font-semibold tracking-wide text-teal-700 uppercase">Operations</p>
+        <p className="mt-1 text-lg font-medium text-slate-900">Equipment and supplies inventory</p>
+        <p className="mt-1 text-sm">
+          Current stock of laptops, peripherals, office supplies and training materials in Valencia and Miami,
+          with deliveries received and allocations or consumption registered.
+        </p>
+      </Link>
     </div>
   );
 }

@@ -38,7 +38,7 @@ export function subscribeToAuth(callback: () => void): () => void {
 
 export { ApiError };
 
-async function request(path: string, init: RequestInit): Promise<Response> {
+export async function request(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   const token = getAccessToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);

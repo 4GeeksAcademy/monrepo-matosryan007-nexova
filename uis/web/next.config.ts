@@ -27,6 +27,7 @@ const nextConfig: NextConfig = {
       { source: "/suppliers/:path*", destination: `${FASTAPI_URL}/suppliers/:path*` },
       { source: "/suppliers", destination: `${FASTAPI_URL}/suppliers` },
       { source: "/profiles/:path*", destination: `${FASTAPI_URL}/profiles/:path*` },
+      { source: "/inventory/:path*", destination: `${FASTAPI_URL}/inventory/:path*` },
     ];
   },
 };
