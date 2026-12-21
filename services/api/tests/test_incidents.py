@@ -14,6 +14,7 @@ import incident_seed  # noqa: E402
 import main as api  # noqa: E402
 import seed_incidents  # noqa: E402
 from incident_store import IncidentStore  # noqa: E402
+from conftest import sign_in  # noqa: E402
 
 CSV_PATH = ROOT.parent / "data-analysis-utility" / "incidents.csv"
 needs_csv = pytest.mark.skipif(not CSV_PATH.exists(), reason="incidents.csv test data not present")
@@ -28,7 +29,6 @@ NEW = {
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("SUPPLIERS_DB_PATH", str(tmp_path / "suppliers.json"))
     monkeypatch.setenv("AUTH_DB_PATH", str(tmp_path / "auth.json"))
-    monkeypatch.setenv("INCIDENTS_DB_PATH", str(tmp_path / "incidents.json"))
     monkeypatch.setattr(auth, "SECRET_KEY", "test-secret")
     with TestClient(api.app, raise_server_exceptions=False) as c:
         assert c.post("/users", json={"email": "agent@example.com", "password": "password-123"}).status_code == 201
@@ -237,7 +237,7 @@ def test_summary_endpoint_after_seeding_matches_the_briefing(client):
 
 @needs_csv
 def test_seed_matches_the_briefing_expected_values(tmp_path):
-    store = IncidentStore.open(str(tmp_path / "i.json"))
+    store = IncidentStore.in_memory()
     report = incident_seed.seed_file(CSV_PATH, store)
     assert (report.total, report.inserted, report.already_loaded, len(report.rejected)) == (100, 96, 0, 4)
     s = store.summary()
@@ -252,7 +252,7 @@ def test_seed_matches_the_briefing_expected_values(tmp_path):
 
 @needs_csv
 def test_seed_transforms_fields_as_the_briefing_says(tmp_path):
-    store = IncidentStore.open(str(tmp_path / "i.json"))
+    store = IncidentStore.in_memory()
     incident_seed.seed_file(CSV_PATH, store)
     first = min(store.list(), key=lambda i: i.id)  # NXV-000001: 2024-01-18, ACCESS, CLOSED
     assert first.title == first.description == "Role permissions not updated after department change"
@@ -263,7 +263,7 @@ def test_seed_transforms_fields_as_the_briefing_says(tmp_path):
 
 @needs_csv
 def test_seed_is_idempotent_and_survives_a_restart(tmp_path):
-    path = str(tmp_path / "i.json")
+    path = f"sqlite:///{tmp_path / 'i.db'}"
     store = IncidentStore.open(path)
     incident_seed.seed_file(CSV_PATH, store)
     store.close()
@@ -289,18 +289,18 @@ def test_seed_never_stores_or_reports_emails_and_title_is_cut_at_120(tmp_path):
     assert report.inserted == 1 and [line for line, _ in report.rejected] == [3, 4]
     inc = store.list()[0]
     assert len(inc.title) == 120 and inc.description == long_text
-    dump = repr(report) + inc.model_dump_json() + repr(store._table.all()) + repr(store._imported.all())
+    dump = repr(report) + inc.model_dump_json() + repr(store.list())
     assert "secret.person" not in dump and "example.com" not in dump
 
 
 def test_seed_script_prints_a_summary_without_emails(tmp_path, capsys):
     if not CSV_PATH.exists():
         pytest.skip("incidents.csv test data not present")
-    assert seed_incidents.main([str(CSV_PATH), "--db", str(tmp_path / "i.json")]) == 0
+    assert seed_incidents.main([str(CSV_PATH), "--database-url", f"sqlite:///{tmp_path / 'i.db'}"]) == 0
     out = capsys.readouterr().out
     assert "Inserted ............. 96" in out and "Rejected (invalid) ... 4" in out and "line " in out
     assert "@" not in out
-    assert seed_incidents.main([str(CSV_PATH), "--db", str(tmp_path / "i.json")]) == 0
+    assert seed_incidents.main([str(CSV_PATH), "--database-url", f"sqlite:///{tmp_path / 'i.db'}"]) == 0
     assert "Inserted ............. 0" in capsys.readouterr().out
 
 
@@ -327,29 +327,23 @@ def test_analysis_results_are_per_user(client):
     assert client.get(f"{BASE}/results/export", headers={"Authorization": f"Bearer {other}"}).status_code == 404
 
 
-def test_a_damaged_stored_incident_is_skipped_not_fatal(client):
-    create(client, title="good one")
-    store = client.app.state.incident_store
-    store._table.insert({"title": "broken", "status": "bogus"})  # not valid per the model
-    titles = [i["title"] for i in client.get(BASE).json()]
-    assert titles == ["good one"]
-    assert client.get(f"{BASE}/summary").json()["total"] == 2  # counted as stored, not invented values
-
-
-def test_corrupt_database_file_gives_a_clean_storage_error(tmp_path):
-    from storage import StorageError
-    bad = tmp_path / "incidents.json"
-    bad.write_text("{not json", encoding="utf-8")
-    with pytest.raises(StorageError) as exc:
-        IncidentStore.open(str(bad))
-    assert str(bad) not in str(exc.value) and "corrupt" in str(exc.value)
+def test_incidents_answer_503_when_no_database_is_configured(tmp_path, monkeypatch):
+    import database
+    monkeypatch.setenv("SUPPLIERS_DB_PATH", str(tmp_path / "suppliers.json"))
+    monkeypatch.setenv("AUTH_DB_PATH", str(tmp_path / "auth.json"))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    database.set_engine(None)
+    with TestClient(api.app, raise_server_exceptions=False) as c:
+        sign_in(c)
+        res = c.get(BASE)
+        assert res.status_code == 503 and "not configured" in res.json()["detail"]
+        assert c.get("/api/health").status_code == 200  # the rest of the API keeps working
 
 
 def test_startup_closes_stores_already_opened_when_a_later_one_fails(tmp_path, monkeypatch):
     from storage import StorageError
     (tmp_path / "auth.json").write_text("{not json", encoding="utf-8")
     monkeypatch.setenv("SUPPLIERS_DB_PATH", str(tmp_path / "suppliers.json"))
-    monkeypatch.setenv("INCIDENTS_DB_PATH", str(tmp_path / "incidents.json"))
     monkeypatch.setenv("AUTH_DB_PATH", str(tmp_path / "auth.json"))
     closed = []
     real_close = IncidentStore.close
@@ -360,11 +354,45 @@ def test_startup_closes_stores_already_opened_when_a_later_one_fails(tmp_path, m
     assert closed == [1]
 
 
-def test_seed_import_rolls_back_the_incident_if_the_ledger_write_fails(tmp_path, monkeypatch):
+def test_seed_import_writes_the_incident_and_its_source_in_one_transaction(monkeypatch):
+    from sqlmodel import Session
     store = IncidentStore.in_memory()
     record = {"title": "t", "description": "d", "category": "other", "status": "open", "origin": "customer",
               "branch": "central", "created_at": "2024-01-01T00:00:00+00:00", "updated_at": "2024-01-01T00:00:00+00:00"}
-    monkeypatch.setattr(store._imported, "insert", lambda doc: (_ for _ in ()).throw(OSError("disk full")))
-    with pytest.raises(OSError):
-        store.import_historical("NXV-000001", record)
-    assert store.count() == 0  # no orphan incident, so a re-run cannot duplicate it
+    with monkeypatch.context() as m:
+        m.setattr(Session, "commit", lambda self: (_ for _ in ()).throw(OSError("connection lost")))
+        with pytest.raises(OSError):
+            store.import_historical("NXV-000001", record)
+    assert store.count() == 0 and not store.has_imported("NXV-000001")  # nothing half-written, so a re-run cannot duplicate
+    assert store.import_historical("NXV-000001", record) is not None
+    assert store.import_historical("NXV-000001", record) is None  # the same ticket is never imported twice
+
+
+# ---- reported_by ----
+def test_reporter_is_recorded_from_the_signed_in_user(client):
+    me = client.app.state.user_store.get_by_email("agent@example.com")
+    inc = create(client)
+    assert inc["reported_by"] == client.app.state.user_store.get_auth_user(me["id"])["uuid"]
+    assert len(inc["reported_by"]) == 36
+    assert client.get(f"{BASE}/{inc['id']}").json()["reported_by"] == inc["reported_by"]
+
+
+def test_reporter_cannot_be_set_by_the_client(client):
+    res = client.post(BASE, json={**NEW, "reported_by": "someone-else"})
+    assert res.status_code == 400
+    assert any(e["field"] == "reported_by" for e in res.json()["errors"])
+
+
+def test_two_users_are_recorded_as_different_reporters(client):
+    first = create(client)["reported_by"]
+    client.post("/users", json={"email": "second@example.com", "password": "password-123"})
+    token = client.post("/auth/login", data={"username": "second@example.com", "password": "password-123"}).json()["access_token"]
+    other = client.post(BASE, json=NEW, headers={"Authorization": f"Bearer {token}"}).json()["reported_by"]
+    assert other and other != first
+
+
+def test_imported_history_has_no_reporter():
+    store = IncidentStore.in_memory()
+    record = {"title": "t", "description": "d", "category": "other", "status": "open", "origin": "customer",
+              "branch": "central", "created_at": "2024-01-01T00:00:00+00:00", "updated_at": "2024-01-01T00:00:00+00:00"}
+    assert store.import_historical("NXV-000001", record).reported_by is None

@@ -212,7 +212,7 @@ def incidents():
 @pytest.fixture
 def register(incidents):
     def add(**over):
-        return ir.create_incident(incident(**over), store=incidents)
+        return ir.create_incident(incident(**over), {"uuid": "11111111-1111-1111-1111-111111111111"}, store=incidents)
     return add
 
 
@@ -251,12 +251,16 @@ def test_list_incidents_combines_filters_and_an_empty_database_gives_an_empty_li
     assert len(out) == 1 and out[0].category == "sla_breach"
 
 
-def test_list_incidents_skips_a_damaged_record_and_logs_it(incidents, register, caplog):
+def test_the_database_refuses_an_incident_with_a_value_outside_the_allowed_lists(incidents, register):
+    """CHECK constraints: even code that bypasses the API cannot store a damaged incident."""
+    from sqlalchemy.exc import IntegrityError
     register()
-    incidents._table.insert({"title": "Broken"})
-    with caplog.at_level(logging.ERROR, logger="nexova.incidents"):
-        assert len(ir.list_incidents(store=incidents)) == 1
-    assert "Skipping incident" in caplog.text
+    with incidents._session() as session:
+        with pytest.raises(IntegrityError):
+            session.connection().exec_driver_sql(
+                "INSERT INTO incidents (title, description, category, status, origin, branch, created_at, updated_at) "
+                "VALUES ('t', 'd', 'other', 'banana', 'internal', 'central', '2024-01-01', '2024-01-01')")
+    assert len(ir.list_incidents(store=incidents)) == 1
 
 
 # ---- GET /api/incidents/summary
@@ -273,13 +277,6 @@ def test_summary_on_an_empty_database_lists_every_value_as_zero(incidents):
     out = ir.incident_summary(store=incidents)
     assert out.total == 0 and out.by_status == {"open": 0, "in_progress": 0, "resolved": 0, "discarded": 0}
     assert len(out.by_category) == 8 and set(out.by_branch.values()) == {0}
-
-
-def test_summary_ignores_a_damaged_value_instead_of_inventing_a_bucket(incidents, register):
-    register()
-    incidents._table.insert({"status": "banana", "category": "x", "origin": "y", "branch": "z"})
-    out = ir.incident_summary(store=incidents)
-    assert out.total == 2 and sum(out.by_status.values()) == 1 and "banana" not in out.by_status
 
 
 # ---- GET /api/incidents/{id}

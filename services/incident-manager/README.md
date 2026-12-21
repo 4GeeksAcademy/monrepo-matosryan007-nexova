@@ -8,4 +8,4 @@ Briefing: [BRIEFING.md](./BRIEFING.md) (source of truth for categories, branches
 | Historical seed | [`scripts/seed_incidents.py`](../../scripts/seed_incidents.py) (reads `../data-analysis-utility/incidents.csv`) |
 | UI | `/backoffice/incidents` (list + summary) and `/backoffice/incidents/new` (report form) in [`uis/web`](../../uis/web) |
 
-Quick start: `python scripts/seed_incidents.py`, then run the API and the web app as described in `services/api/README.md`.
+Quick start: `uv run --env-file .env python ../../scripts/seed_incidents.py` from `services/api` (needs `DATABASE_URL`), then run the API and the web app as described in `services/api/README.md`.

@@ -1,75 +1,99 @@
-"""TinyDB storage for the incident manager.
+"""Supabase Postgres storage for the incident manager (SQLModel).
 
-Same approach as supplier_store.py: one JSON file, one class, and nothing else
-touches the database, so moving to Postgres later means replacing this file.
+Same public methods as the old TinyDB store, so the routes, the seed and the tests keep working;
+nothing else touches the incidents tables. The engine is the shared one from database.py.
 """
 from __future__ import annotations
 
 import logging
-import os
-import threading
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Optional
 
-from tinydb import TinyDB
-from pydantic import ValidationError
-from tinydb.storages import MemoryStorage
+from fastapi import HTTPException
+from sqlalchemy import func
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, col, create_engine, select
 
+import models
+from database import get_engine
 from incident_models import (
     BRANCHES, CATEGORIES, ORIGINS, STATUSES, Incident, IncidentIn, Summary, check_transition,
 )
 
-from storage import open_tinydb
-
 log = logging.getLogger("nexova.incidents")
-DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "incidents.json"
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _utc(value: datetime) -> datetime:
+    """Postgres returns aware datetimes; SQLite (tests) drops the zone. Everything stored is UTC."""
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _to_incident(row: models.IncidentRecord) -> Incident:
+    data = row.model_dump()
+    data["created_at"], data["updated_at"] = _utc(row.created_at), _utc(row.updated_at)
+    return Incident(**data)
+
+
 class IncidentStore:
-    def __init__(self, db: TinyDB, path: Optional[str] = None):
-        self.path = path or "(in memory)"
-        self._db = db
-        self._table = db.table("incidents")
-        # Source ids of imported CSV rows (duplicate control for the seed only; never part of an incident).
-        self._imported = db.table("imported_sources")
-        self._lock = threading.Lock()  # TinyDB is not thread-safe; FastAPI runs sync routes in a pool
+    def __init__(self, engine: Optional[Engine] = None):
+        self._engine = engine
 
     @classmethod
-    def open(cls, path: Optional[str] = None) -> "IncidentStore":
-        path = path or os.environ.get("INCIDENTS_DB_PATH") or str(DEFAULT_DB_PATH)
-        return cls(open_tinydb(path, "incidents"), path)
+    def open(cls, database_url: Optional[str] = None) -> "IncidentStore":
+        """The shared engine (DATABASE_URL), or the given URL (used by the seed script and tests).
+        With no database configured the store still opens; every call then answers 503."""
+        if database_url:
+            engine = create_engine(database_url, pool_pre_ping=True)
+            SQLModel.metadata.create_all(engine)
+            return cls(engine)
+        return cls()
 
     @classmethod
     def in_memory(cls) -> "IncidentStore":
-        return cls(TinyDB(storage=MemoryStorage))
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        SQLModel.metadata.create_all(engine)
+        return cls(engine)
+
+    @property
+    def label(self) -> str:
+        """Which database, for messages. Never the URL: it holds the password."""
+        engine = self._engine or get_engine()
+        return engine.dialect.name if engine else "(none)"
 
     def close(self) -> None:
-        self._db.close()
+        # The shared engine belongs to database.py; only an engine this store created is released.
+        if self._engine is not None and self._engine is not get_engine():
+            self._engine.dispose()
 
-    @staticmethod
-    def _to_incident(doc) -> Incident:
-        return Incident(id=doc.doc_id, **doc)
+    def _session(self) -> Session:
+        engine = self._engine or get_engine()
+        if engine is None:
+            raise HTTPException(503, "The incident database is not configured. Please try again later.")
+        return Session(engine)
 
     def count(self) -> int:
-        with self._lock:
-            return len(self._table)
+        with self._session() as s:
+            return int(s.exec(select(func.count()).select_from(models.IncidentRecord)).one())
 
-    def create(self, body: IncidentIn) -> Incident:
-        now = _now().isoformat()
-        doc = {**body.model_dump(mode="json"), "created_at": now, "updated_at": now}
-        with self._lock:
-            doc_id = self._table.insert(doc)
-            return self._to_incident(self._table.get(doc_id=doc_id))
+    def create(self, body: IncidentIn, reported_by: Optional[str] = None) -> Incident:
+        now = _now()
+        row = models.IncidentRecord(**body.model_dump(mode="json"), reported_by=reported_by, created_at=now, updated_at=now)
+        with self._session() as s:
+            s.add(row)
+            s.commit()
+            s.refresh(row)
+            return _to_incident(row)
 
     def get(self, incident_id: int) -> Optional[Incident]:
-        with self._lock:
-            doc = self._table.get(doc_id=incident_id)
-            return self._to_incident(doc) if doc else None
+        with self._session() as s:
+            row = s.get(models.IncidentRecord, incident_id)
+            return _to_incident(row) if row else None
 
     def list(
         self,
@@ -80,73 +104,70 @@ class IncidentStore:
         category: Optional[str] = None,
     ) -> list[Incident]:
         """Newest first. Filters are combinable; an empty database gives an empty list."""
-        with self._lock:
-            docs = self._table.all()
-        out = []
-        for d in docs:
-            if not (
-                (status is None or d.get("status") == status)
-                and (origin is None or d.get("origin") == origin)
-                and (branch is None or d.get("branch") == branch)
-                and (category is None or d.get("category") == category)
-            ):
-                continue
-            try:
-                out.append(self._to_incident(d))
-            except ValidationError:
-                # One damaged record must not take the whole list down; log it for the operator.
-                log.error("Skipping incident %s: stored data no longer matches the model", d.doc_id)
-        return sorted(out, key=lambda i: (i.created_at, i.id), reverse=True)
+        query = select(models.IncidentRecord)
+        for column, value in ((models.IncidentRecord.status, status), (models.IncidentRecord.origin, origin),
+                              (models.IncidentRecord.branch, branch), (models.IncidentRecord.category, category)):
+            if value is not None:
+                query = query.where(column == value)
+        query = query.order_by(col(models.IncidentRecord.created_at).desc(), col(models.IncidentRecord.id).desc())
+        with self._session() as s:
+            return [_to_incident(r) for r in s.exec(query).all()]
 
     def update_status(self, incident_id: int, new_status: str) -> Optional[Incident]:
         """Change the status and touch `updated_at`. None if unknown; TransitionError if not allowed."""
-        with self._lock:
-            doc = self._table.get(doc_id=incident_id)
-            if doc is None:
+        with self._session() as s:
+            # FOR UPDATE (Postgres): two people changing the same incident queue up instead of both passing the check.
+            row = s.exec(select(models.IncidentRecord).where(models.IncidentRecord.id == incident_id).with_for_update()).first()
+            if row is None:
                 return None
-            check_transition(doc["status"], new_status)
-            self._table.update({"status": new_status, "updated_at": _now().isoformat()}, doc_ids=[incident_id])
-            return self._to_incident(self._table.get(doc_id=incident_id))
+            check_transition(row.status, new_status)
+            row.status, row.updated_at = new_status, _now()
+            s.add(row)
+            s.commit()
+            s.refresh(row)
+            return _to_incident(row)
 
     def summary(self) -> Summary:
-        with self._lock:
-            docs = self._table.all()
-
-        def tally(field: str, allowed: tuple[str, ...]) -> dict[str, int]:
+        def tally(column, allowed: tuple[str, ...]) -> dict[str, int]:
             counts = {value: 0 for value in allowed}
-            for d in docs:
-                value = d.get(field)
-                if value in counts:  # a damaged record is not counted under an invented value
-                    counts[value] += 1
+            with self._session() as s:
+                for value, n in s.exec(select(column, func.count()).group_by(column)).all():
+                    if value in counts:
+                        counts[value] = int(n)
             return counts
 
+        r = models.IncidentRecord
         return Summary(
-            total=len(docs),
-            by_status=tally("status", STATUSES),
-            by_category=tally("category", CATEGORIES),
-            by_origin=tally("origin", ORIGINS),
-            by_branch=tally("branch", BRANCHES),
+            total=self.count(),
+            by_status=tally(r.status, STATUSES),
+            by_category=tally(r.category, CATEGORIES),
+            by_origin=tally(r.origin, ORIGINS),
+            by_branch=tally(r.branch, BRANCHES),
         )
 
     # ---- historical seed (scripts/seed_incidents.py) ----
     def has_imported(self, source_id: str) -> bool:
-        with self._lock:
-            return any(d["source_id"] == source_id for d in self._imported.all())
+        with self._session() as s:
+            return s.get(models.IncidentImportSource, source_id) is not None
 
     def import_historical(self, source_id: str, record: dict) -> Optional[Incident]:
         """Insert a seed record unless `source_id` was already imported (then None).
 
-        `record` holds the model fields with `created_at`/`updated_at` already set. The source id
-        is kept in a separate table purely so re-running the seed never duplicates.
+        `record` holds the model fields with ISO `created_at`/`updated_at`. The incident and its source id are
+        written in ONE transaction, so a failure leaves neither, and re-running the seed never duplicates.
         """
-        with self._lock:
-            if any(d["source_id"] == source_id for d in self._imported.all()):
+        row = models.IncidentRecord(
+            **{**record, "created_at": datetime.fromisoformat(record["created_at"]), "updated_at": datetime.fromisoformat(record["updated_at"])}
+        )
+        with self._session() as s:
+            if s.get(models.IncidentImportSource, source_id) is not None:
                 return None
-            doc_id = self._table.insert(record)
+            s.add(row)
+            s.add(models.IncidentImportSource(source_id=source_id))
             try:
-                self._imported.insert({"source_id": source_id})
-            except Exception:
-                # Two writes cannot be atomic in TinyDB: undo the first so a re-run never duplicates it.
-                self._table.remove(doc_ids=[doc_id])
-                raise
-            return self._to_incident(self._table.get(doc_id=doc_id))
+                s.commit()
+            except IntegrityError:  # another run imported the same ticket first
+                s.rollback()
+                return None
+            s.refresh(row)
+            return _to_incident(row)
