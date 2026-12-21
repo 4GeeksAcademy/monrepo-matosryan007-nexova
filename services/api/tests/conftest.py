@@ -6,14 +6,23 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import auth  # noqa: E402
+import database  # noqa: E402
+import models  # noqa: E402,F401  (registers every table)
+from sqlalchemy.pool import StaticPool  # noqa: E402
+from sqlmodel import SQLModel, create_engine  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def _isolated_databases(tmp_path_factory, monkeypatch):
     """Keep every test off the real services/api/data/*.json files and give it a signing key."""
-    monkeypatch.setenv("INCIDENTS_DB_PATH", str(tmp_path_factory.mktemp("incidents") / "incidents.json"))
     monkeypatch.setenv("AUTH_DB_PATH", str(tmp_path_factory.mktemp("auth") / "auth.json"))
     monkeypatch.setattr(auth, "SECRET_KEY", "test-secret")
+    # Incidents and inventory live in Postgres; tests use a private in-memory SQLite database each.
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    SQLModel.metadata.create_all(engine)
+    database.set_engine(engine)
+    yield
+    database.set_engine(None)
 
 
 def sign_in(client, email="tester@example.com", password="password-123"):

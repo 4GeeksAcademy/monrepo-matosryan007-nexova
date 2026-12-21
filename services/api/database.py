@@ -26,8 +26,10 @@ _engine: Engine | None = None
 
 def database_url() -> str | None:
     url = os.getenv("DATABASE_URL", "").strip()
-    if not url:
-        return None
+    return normalize_url(url) if url else None
+
+
+def normalize_url(url: str) -> str:
     # Supabase shows "postgresql://" (some tools "postgres://"). SQLAlchemy 2.1 would pick the psycopg 3
     # driver for that, but this project installs psycopg2, so the driver is named explicitly.
     for prefix in ("postgres://", "postgresql://"):

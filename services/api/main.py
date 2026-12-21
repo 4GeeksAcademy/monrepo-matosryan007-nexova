@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI):
         store = stack.enter_context(closing(SupplierStore.open()))
         seed_database(store)
         app.state.supplier_store = store
-        app.state.incident_store = stack.enter_context(closing(IncidentStore.open()))  # INCIDENTS_DB_PATH
+        app.state.incident_store = stack.enter_context(closing(IncidentStore.open()))  # Supabase (DATABASE_URL)
         app.state.user_store = stack.enter_context(closing(UserStore.open()))
         # Inventory (Supabase Postgres). A missing or unreachable database must not stop the TinyDB
         # features from working: log the kind of failure and let /inventory answer 503.

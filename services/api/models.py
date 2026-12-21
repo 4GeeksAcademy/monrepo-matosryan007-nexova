@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, Column, DateTime
 from sqlmodel import Field, SQLModel
+
+from incident_models import BRANCHES, CATEGORIES as INCIDENT_CATEGORIES, ORIGINS, STATUSES
 
 CATEGORIES = ("hardware", "peripherals", "office_supplies", "training_materials")
 OFFICES = ("Valencia", "Miami")
@@ -78,3 +80,33 @@ class AssetExit(SQLModel, table=True):
     office: str
     created_at: datetime = Field(default_factory=_now)
     user_uuid: str = Field(max_length=36)
+
+
+class IncidentRecord(SQLModel, table=True):
+    """One reported incident (internal, branch or customer). Mapped to the `Incident` schema in incident_models.py."""
+    __tablename__ = "incidents"
+    __table_args__ = (
+        CheckConstraint(_in("category", INCIDENT_CATEGORIES), name="ck_incidents_category"),
+        CheckConstraint(_in("status", STATUSES), name="ck_incidents_status"),
+        CheckConstraint(_in("origin", ORIGINS), name="ck_incidents_origin"),
+        CheckConstraint(_in("branch", BRANCHES), name="ck_incidents_branch"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    title: str = Field(max_length=200)
+    description: str
+    category: str
+    status: str = Field(index=True)
+    origin: str
+    branch: str
+    # timestamptz: the API always sends and reads UTC, so the browser can show local time.
+    created_at: datetime = Field(default_factory=_now, sa_column=Column(DateTime(timezone=True), nullable=False, index=True))
+    updated_at: datetime = Field(default_factory=_now, sa_column=Column(DateTime(timezone=True), nullable=False))
+
+
+class IncidentImportSource(SQLModel, table=True):
+    """Source ids (CSV ticket ids) already imported by the seed, so re-running it never duplicates.
+    Never part of an incident."""
+    __tablename__ = "incident_import_sources"
+
+    source_id: str = Field(primary_key=True, max_length=60)
