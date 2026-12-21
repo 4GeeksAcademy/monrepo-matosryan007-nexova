@@ -81,9 +81,9 @@ class IncidentStore:
         with self._session() as s:
             return int(s.exec(select(func.count()).select_from(models.IncidentRecord)).one())
 
-    def create(self, body: IncidentIn) -> Incident:
+    def create(self, body: IncidentIn, reported_by: Optional[str] = None) -> Incident:
         now = _now()
-        row = models.IncidentRecord(**body.model_dump(mode="json"), created_at=now, updated_at=now)
+        row = models.IncidentRecord(**body.model_dump(mode="json"), reported_by=reported_by, created_at=now, updated_at=now)
         with self._session() as s:
             s.add(row)
             s.commit()

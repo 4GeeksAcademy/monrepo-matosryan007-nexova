@@ -366,3 +366,33 @@ def test_seed_import_writes_the_incident_and_its_source_in_one_transaction(monke
     assert store.count() == 0 and not store.has_imported("NXV-000001")  # nothing half-written, so a re-run cannot duplicate
     assert store.import_historical("NXV-000001", record) is not None
     assert store.import_historical("NXV-000001", record) is None  # the same ticket is never imported twice
+
+
+# ---- reported_by ----
+def test_reporter_is_recorded_from_the_signed_in_user(client):
+    me = client.app.state.user_store.get_by_email("agent@example.com")
+    inc = create(client)
+    assert inc["reported_by"] == client.app.state.user_store.get_auth_user(me["id"])["uuid"]
+    assert len(inc["reported_by"]) == 36
+    assert client.get(f"{BASE}/{inc['id']}").json()["reported_by"] == inc["reported_by"]
+
+
+def test_reporter_cannot_be_set_by_the_client(client):
+    res = client.post(BASE, json={**NEW, "reported_by": "someone-else"})
+    assert res.status_code == 400
+    assert any(e["field"] == "reported_by" for e in res.json()["errors"])
+
+
+def test_two_users_are_recorded_as_different_reporters(client):
+    first = create(client)["reported_by"]
+    client.post("/users", json={"email": "second@example.com", "password": "password-123"})
+    token = client.post("/auth/login", data={"username": "second@example.com", "password": "password-123"}).json()["access_token"]
+    other = client.post(BASE, json=NEW, headers={"Authorization": f"Bearer {token}"}).json()["reported_by"]
+    assert other and other != first
+
+
+def test_imported_history_has_no_reporter():
+    store = IncidentStore.in_memory()
+    record = {"title": "t", "description": "d", "category": "other", "status": "open", "origin": "customer",
+              "branch": "central", "created_at": "2024-01-01T00:00:00+00:00", "updated_at": "2024-01-01T00:00:00+00:00"}
+    assert store.import_historical("NXV-000001", record).reported_by is None

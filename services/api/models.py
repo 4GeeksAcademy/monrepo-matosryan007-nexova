@@ -99,6 +99,8 @@ class IncidentRecord(SQLModel, table=True):
     status: str = Field(index=True)
     origin: str
     branch: str
+    # uuid of the TinyDB user who reported it; null for imported history. Not a foreign key (users are not in Postgres).
+    reported_by: str | None = Field(default=None, max_length=36)
     # timestamptz: the API always sends and reads UTC, so the browser can show local time.
     created_at: datetime = Field(default_factory=_now, sa_column=Column(DateTime(timezone=True), nullable=False, index=True))
     updated_at: datetime = Field(default_factory=_now, sa_column=Column(DateTime(timezone=True), nullable=False))

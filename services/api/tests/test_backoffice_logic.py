@@ -212,7 +212,7 @@ def incidents():
 @pytest.fixture
 def register(incidents):
     def add(**over):
-        return ir.create_incident(incident(**over), store=incidents)
+        return ir.create_incident(incident(**over), {"uuid": "11111111-1111-1111-1111-111111111111"}, store=incidents)
     return add
 
 

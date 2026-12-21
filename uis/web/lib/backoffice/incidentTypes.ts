@@ -21,6 +21,8 @@ export interface Incident {
   status: IncidentStatus;
   origin: IncidentOrigin;
   branch: IncidentBranch;
+  /** uuid of the user who reported it (set by the server); null for imported history. */
+  reported_by: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -67,6 +67,7 @@ class Incident(BaseModel):
     status: Status
     origin: Origin
     branch: Branch
+    reported_by: Optional[str] = None  # uuid of the signed-in user who reported it; set by the server, never by the client
     created_at: datetime
     updated_at: datetime
 

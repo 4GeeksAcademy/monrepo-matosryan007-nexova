@@ -5,7 +5,7 @@ defined in main.py; the routes below never collide with it.
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -23,9 +23,9 @@ def get_store(request: Request) -> IncidentStore:
 
 
 @router.post("", response_model=Incident, status_code=201)
-def create_incident(body: IncidentIn, store: IncidentStore = Depends(get_store)):
-    """Register an incident. Missing or invalid fields give 400 naming the field."""
-    return store.create(body)
+def create_incident(body: IncidentIn, current: Annotated[dict, Depends(get_current_user)], store: IncidentStore = Depends(get_store)):
+    """Register an incident, recording the signed-in user as its reporter. Missing or invalid fields give 400 naming the field."""
+    return store.create(body, reported_by=current.get("uuid"))
 
 
 @router.get("", response_model=list[Incident])
