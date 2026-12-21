@@ -20,7 +20,7 @@ Empty template scaffolds (README only): `agents/`, `skills/` (except the templat
 | `main.py` | FastAPI app; lifespan opens the supplier DB and runs the seeder |
 | `analysis.py`, `reporting.py`, `shared_path.py` | CSV analysis (no console I/O), export rows shared by CLI and API; `shared_path.py` adds `packages/shared` to `sys.path` |
 | `packages/shared/nexova_shared/incident_csv.py` | CSV row validation (Pydantic `Incident`, rules, labels, required columns). The one implementation used by the analyzer API/CLI and `scripts/seed_incidents.py` |
-| `incident_models.py`, `incident_store.py`, `incidents_router.py`, `incident_seed.py`, `errors.py` | Incident manager (customer/branch/internal incidents): models + lifecycle, TinyDB store (`INCIDENTS_DB_PATH`), routes, CSV seed transformation, 400/500 error handlers |
+| `incident_models.py`, `incident_store.py`, `incidents_router.py`, `incident_seed.py`, `errors.py` | Incident manager (customer/branch/internal incidents): models + lifecycle, Supabase/SQLModel store (`incident_store.py`, tables in `models.py`), routes, CSV seed transformation, 400/500 error handlers |
 | `supplier_models.py`, `supplier_store.py`, `seed.py`, `suppliers_router.py` | Supplier models, TinyDB storage (the only file touching the DB), seeder, routes |
 | `tests/` | Briefing numbers, every validation rule, API behaviour, no-email-in-output checks (65 tests were passing at last record) |
 

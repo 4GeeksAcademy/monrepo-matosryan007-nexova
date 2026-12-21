@@ -20,8 +20,8 @@ services:
         sync: false
       - key: DEV_LOG_EMAILS      # no email provider yet: reset links are printed in the Render logs
         value: "1"
-      # TinyDB files (users, incidents, suppliers) live on the service disk. The free plan has NO persistent
+      # TinyDB files (users, suppliers) live on the service disk. The free plan has NO persistent
       # disk, so that data is wiped on every redeploy and whenever the service restarts. For lasting data,
       # move to a paid plan, add a disk and point the three paths at it:
       # disk: { name: nexova-data, mountPath: /var/data, sizeGB: 1 }
-      # AUTH_DB_PATH=/var/data/auth.json  SUPPLIERS_DB_PATH=/var/data/suppliers.json  INCIDENTS_DB_PATH=/var/data/incidents.json
+      # AUTH_DB_PATH=/var/data/auth.json  SUPPLIERS_DB_PATH=/var/data/suppliers.json
