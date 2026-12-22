@@ -1,0 +1,14 @@
+# Read by BuildKit for services/Dockerfile (context = repo root).
+**/__pycache__
+**/*.pyc
+**/.env*
+**/tests/
+**/*.log
+# Not requested but needed: keep the context small and keep local data/venvs out of the image.
+.git
+**/.venv*
+**/*.egg-info
+**/.pytest_cache
+services/api/data
+uis
+node_modules

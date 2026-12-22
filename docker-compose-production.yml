@@ -1,0 +1,77 @@
+# PRODUCTION stack. Same images as dev, but: no --reload, no bind mounts, restart on failure,
+# and the API port is NOT published (the UIs reach it over the network as http://api:8000).
+# Values come from .env.production, passed explicitly so the dev .env is never used by mistake:
+#   docker compose --env-file .env.production -f docker-compose-production.yml up -d --build
+# Template: infra/env.production.example. .env.production is git-ignored; no secrets live in this file.
+name: nexova-prod
+
+x-ui-build: &ui-build
+  context: .                      # repo root: uis/web imports ../../src
+  dockerfile: uis/Dockerfile
+  args:                           # fixed at build time (Next rewrites / NEXT_PUBLIC_*): public values only
+    FASTAPI_URL: ${FASTAPI_URL:?set FASTAPI_URL in .env.production}
+    NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    NEXT_PUBLIC_BACKOFFICE_API_URL: ${NEXT_PUBLIC_BACKOFFICE_API_URL}
+
+services:
+  api:
+    build:
+      context: .                  # repo root: services/api needs packages/shared
+      dockerfile: services/Dockerfile
+    image: nexova-api:prod
+    restart: unless-stopped
+    expose:
+      - "8000"                    # reachable by the other services only, not from the host
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env.production}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES}
+      RESET_TOKEN_EXPIRE_MINUTES: ${RESET_TOKEN_EXPIRE_MINUTES}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env.production}
+      APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env.production}
+      EMAIL_FROM: ${EMAIL_FROM}
+      DEV_LOG_EMAILS: ${DEV_LOG_EMAILS}
+      RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY in .env.production}
+      AUTH_DB_PATH: ${AUTH_DB_PATH}
+      SUPPLIERS_DB_PATH: ${SUPPLIERS_DB_PATH}
+    volumes:
+      - nexova-prod-data:/var/data   # TinyDB files (users, suppliers)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks: [nexova-prod-net]
+
+  web:                            # public site: / and /es
+    build: *ui-build
+    image: nexova-web:prod
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT}:3000"
+    environment:
+      PORT: "3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [nexova-prod-net]
+
+  backoffice:                     # same image: /backoffice, /tracker, /login (staff)
+    build: *ui-build
+    image: nexova-web:prod
+    restart: unless-stopped
+    ports:
+      - "${BACKOFFICE_PORT}:3001"
+    environment:
+      PORT: "3001"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [nexova-prod-net]
+
+networks:
+  nexova-prod-net:
+    name: nexova-prod-net
+
+volumes:
+  nexova-prod-data:

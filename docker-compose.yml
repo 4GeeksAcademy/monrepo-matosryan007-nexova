@@ -1,0 +1,76 @@
+# DEVELOPMENT / testing stack: api (FastAPI) + web (public site) + backoffice (same Next.js image, other port).
+# The API runs with --reload on bind-mounted source. All values come from the repo-root .env
+# (copy .env.example). No secrets live in this file.   docker compose up --build
+# Production uses docker-compose-production.yml and .env.production instead.
+name: nexova
+
+x-ui-build: &ui-build
+  context: .                      # repo root: uis/web imports ../../src
+  dockerfile: uis/Dockerfile
+  args:                           # fixed at build time (Next rewrites / NEXT_PUBLIC_*)
+    FASTAPI_URL: ${FASTAPI_URL}
+    NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    NEXT_PUBLIC_BACKOFFICE_API_URL: ${NEXT_PUBLIC_BACKOFFICE_API_URL}
+
+services:
+  api:
+    build:
+      context: .                  # repo root: services/api needs packages/shared
+      dockerfile: services/Dockerfile
+    image: nexova-api
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    ports:
+      - "${API_PORT}:8000"
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES}
+      RESET_TOKEN_EXPIRE_MINUTES: ${RESET_TOKEN_EXPIRE_MINUTES}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      APP_BASE_URL: ${APP_BASE_URL}
+      EMAIL_FROM: ${EMAIL_FROM}
+      DEV_LOG_EMAILS: ${DEV_LOG_EMAILS}
+      RESEND_API_KEY: ${RESEND_API_KEY}
+      AUTH_DB_PATH: ${AUTH_DB_PATH}
+      SUPPLIERS_DB_PATH: ${SUPPLIERS_DB_PATH}
+    volumes:
+      - nexova-data:/var/data     # TinyDB files (users, suppliers)
+      - ./services/api:/app/services/api       # edits trigger uvicorn --reload
+      - ./packages/shared:/app/packages/shared
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks: [nexova-net]
+
+  web:                            # public site: / and /es
+    build: *ui-build
+    image: nexova-web
+    ports:
+      - "${WEB_PORT}:3000"
+    environment:
+      PORT: "3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [nexova-net]
+
+  backoffice:                     # same image: /backoffice, /tracker, /login (staff)
+    build: *ui-build
+    image: nexova-web
+    ports:
+      - "${BACKOFFICE_PORT}:3001"
+    environment:
+      PORT: "3001"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [nexova-net]
+
+networks:
+  nexova-net:
+    name: nexova-net
+
+volumes:
+  nexova-data:
