@@ -1,0 +1,12 @@
+# Read by BuildKit for uis/Dockerfile (the build context is the repo root, so a plain
+# uis/.dockerignore would not be picked up). Patterns use ** to match at any depth.
+**/.next
+**/.env*
+**/*.log
+**/node_modules
+# Not requested but needed: keep the repo-root context small and free of other apps' files.
+.git
+**/.venv*
+**/coverage
+dist
+services
