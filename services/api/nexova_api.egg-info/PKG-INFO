@@ -1,0 +1,14 @@
+Metadata-Version: 2.4
+Name: nexova-api
+Version: 0.2.0
+Summary: Nexova API: support-ticket CSV analysis, the incident manager and the supplier directory
+Requires-Python: >=3.11
+Requires-Dist: pydantic<3,>=2.12
+Requires-Dist: fastapi>=0.115
+Requires-Dist: uvicorn[standard]>=0.30
+Requires-Dist: python-multipart>=0.0.9
+Requires-Dist: tinydb>=4.8
+Requires-Dist: python-jose[cryptography]>=3.3
+Requires-Dist: email-validator>=2.0
+Requires-Dist: sqlmodel>=0.0.51
+Requires-Dist: psycopg2-binary>=2.9.13

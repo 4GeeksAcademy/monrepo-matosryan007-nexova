@@ -1,4 +1,4 @@
-# Render blueprint for the FastAPI service (services/api). The web app goes on Vercel (see uis/README.md).
+# Render blueprint: the FastAPI service (services/api) and the web app (uis/web).
 # New > Blueprint in the Render dashboard, pick this repo, then fill in the variables marked "sync: false".
 services:
   - type: web
@@ -16,7 +16,7 @@ services:
         generateValue: true
       - key: DATABASE_URL        # Supabase connection string (inventory)
         sync: false
-      - key: APP_BASE_URL        # the Vercel URL of the web app, used in password-reset links
+      - key: APP_BASE_URL        # URL of nexova-web, used in password-reset links
         sync: false
       - key: DEV_LOG_EMAILS      # no email provider yet: reset links are printed in the Render logs
         value: "1"
@@ -25,3 +25,20 @@ services:
       # move to a paid plan, add a disk and point the three paths at it:
       # disk: { name: nexova-data, mountPath: /var/data, sizeGB: 1 }
       # AUTH_DB_PATH=/var/data/auth.json  SUPPLIERS_DB_PATH=/var/data/suppliers.json
+
+  # Public site (/, /es), backoffice (/backoffice) and tracker (/tracker): one Next.js app.
+  - type: web
+    name: nexova-web
+    runtime: node
+    plan: free
+    # No rootDir: the app imports ../../src, so commands run from the repo root.
+    buildCommand: cd uis/web && npm ci --include=dev && npm run build
+    startCommand: cd uis/web && npm start -- -H 0.0.0.0 -p $PORT
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: FASTAPI_URL         # public URL of nexova-api, no trailing slash. Read at BUILD time: redeploy after changing it
+        sync: false
+      - key: NEXT_PUBLIC_API_URL # external 4Geeks tracker API, also read at build time
+        value: https://playground.4geeks.com/tracker/api/v1

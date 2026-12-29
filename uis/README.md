@@ -16,7 +16,10 @@ Organize `uis/` by **different concerns** — each subfolder covers a distinct a
 
 > **Current state:** `uis/web` is the single Next.js app (public site, `/backoffice`, `/tracker`). See [`MIGRATION.md`](../MIGRATION.md).
 
-## Deploying `uis/web` on Vercel
+## Deploying on Render
+[`render.yaml`](../render.yaml) defines both `nexova-api` and `nexova-web`. After merging to `main`, sync the Blueprint in the Render dashboard, set `FASTAPI_URL` (the `nexova-api` URL) on `nexova-web` and `APP_BASE_URL` (the `nexova-web` URL) on `nexova-api`, then redeploy. Custom domains are added on `nexova-web` under Settings.
+
+## Deploying `uis/web` on Vercel (alternative)
 1. Import the GitHub repo in Vercel. Set **Root Directory** to `uis/web` and keep "Include source files outside of the Root Directory" **enabled** (the app imports `../../src` through the `@m2/*` alias). Framework preset: Next.js; build command `npm run build`.
 2. Environment variables (Production and Preview):
    - `FASTAPI_URL`: public HTTPS URL of the FastAPI service. `next.config.ts` rewrites `/auth/*`, `/users`, `/profiles/*`, `/api/*`, `/inventory/*` and `/suppliers*` to it at build time, so **redeploy after changing it**. Browser calls stay same-origin, so no CORS setup is needed.
