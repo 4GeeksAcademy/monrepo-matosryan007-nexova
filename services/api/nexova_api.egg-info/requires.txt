@@ -1,0 +1,9 @@
+pydantic<3,>=2.12
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+tinydb>=4.8
+python-jose[cryptography]>=3.3
+email-validator>=2.0
+sqlmodel>=0.0.51
+psycopg2-binary>=2.9.13

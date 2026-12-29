@@ -1,0 +1,3 @@
+[console_scripts]
+seed = seed:main
+seed-inventory = inventory_seed:main
