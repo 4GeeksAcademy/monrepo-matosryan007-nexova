@@ -24,5 +24,5 @@ COPY --chown=app:app services/api /app/services/api
 WORKDIR /app/services/api
 USER app
 EXPOSE 8000
-# 0.0.0.0: reachable from outside the container. No --reload here (the dev override adds it).
+# 0.0.0.0: reachable from outside the container. No --reload here (the dev compose file adds it).
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
