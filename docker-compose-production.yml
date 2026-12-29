@@ -1,5 +1,5 @@
-# PRODUCTION stack. Same images as dev, but: no --reload, no bind mounts, restart on failure,
-# and the API port is NOT published (the UIs reach it over the network as http://api:8000).
+# PRODUCTION / VPS stack. Same images as dev, but: no --reload, no bind mounts, restart unless stopped,
+# the public site on host port 80, and the API port is NOT published (the UIs reach it over the network as http://api:8000).
 # Values come from .env.production, passed explicitly so the dev .env is never used by mistake:
 #   docker compose --env-file .env.production -f docker-compose-production.yml up -d --build
 # Template: infra/env.production.example. .env.production is git-ignored; no secrets live in this file.
